@@ -1,0 +1,310 @@
+export type RegimeFuncional =
+  | "AGENTE_POLITICO"   // 1 - Agente Político (Vereadores / Presidente)
+  | "ESTATUTARIO"       // 2 - Estatutário (Efetivos)
+  | "COMISSIONADO"      // 5 - Comissionados
+  | "ESTAGIARIO";       // 7 - Estagiários
+
+export type CategoriaPadrao = "EFETIVO" | "COMISSIONADO" | "POLITICO" | "ESTAGIO";
+
+export interface PadraoVencimento {
+  id: string;
+  codigo: string;               // "1", "2", "3", "4", "5", "6", "7", "8", "SUB_VER", "SUB_PRES", "ESTAGIO"
+  nome: string;                 // Ex: "Padrão 7 — Direção Superior / Assessoria Jurídica"
+  categoria: CategoriaPadrao;
+  valorBase: number;            // Valor em R$ (ex: 13075.60)
+  cargaHorariaSemanalRef: number; // Ex: 30 (ou 10 no Padrão 3)
+  cargosVinculados: string;     // Descrição dos cargos vinculados pela Res. 07/2014
+  observacao?: string;
+  updatedAt?: string;
+}
+
+export interface NivelProgressao {
+  nivel: number;                // 1 a 15
+  romano: string;               // "I" a "XV"
+  classeLetra: string;          // "B" a "P"
+  tempoAnos: number;            // 0, 2, 4, ... 20
+  percentual: number;           // 0, 4.14, 8.44, ... 73.84
+}
+
+export interface FuncaoGratificadaConfig {
+  codigo: string;               // "FG-01", "FG-02", "FG-03"
+  codigoRubrica: string;        // "1106", "63", etc.
+  descricao: string;            // "F.G. 1 - LC 76/2019"
+  valor: number;                // 2879.09, 1919.36
+  setores: string;              // Setores atendidos conforme Arts. 14-16 Res. 07/2014
+}
+
+export interface FaixaAuxilioSaude {
+  id: number;
+  faixaNome: string;            // "0 - 18", "19 a 23", etc.
+  idadeMin: number;
+  idadeMax: number;
+  tetoContribuicao: number;     // Ex: 354.87
+}
+
+export interface FaixaInss {
+  ordem: number;
+  ateValor: number;             // 1621.00, 2902.84, 4354.27, 8475.55
+  aliquota: number;             // 7.5, 9, 12, 14
+}
+
+export interface FaixaIrrf {
+  ordem: number;
+  ateValor: number | null;      // null = sem limite (acima de 4664.68)
+  aliquota: number;             // 0, 7.5, 15, 22.5, 27.5
+  parcelaDeduzir: number;       // 0, 182.16, 394.16, 675.49, 908.73
+}
+
+export interface ConfiguracaoGeralFolha {
+  // Referência de horas padrão
+  horasMensaisPadrao: number;             // 180.00
+  // Anuênio (Cód. 12)
+  anuenioCodigoRubrica: string;           // "12"
+  anuenioIncrementoAnualPct: number;      // 2.00 (% ao ano)
+  anuenioTetoPct: number;                 // 35.00 (%)
+  // Adicional de Capacitação (Cód. 26)
+  capacitacaoCodigoRubrica: string;       // "26"
+  capacitacaoPadraoBaseCodigo: string;    // "7" (usa valorBase do Padrão 7!)
+  capacitacaoPctPorCurso: number;         // 2.00 (% por curso de 80h)
+  capacitacaoTetoPct: number;             // 25.00 (%)
+  // Adicionais de Formação Acadêmica (Art. 22 §4º — sobre Padrão Base Capacitação)
+  formacaoPadraoBaseCodigo: string;       // "7"
+  formacaoEnsinoMedioDiretaPct: number;   // 3.00
+  formacaoEnsinoMedioIndiretaPct: number; // 3.00
+  formacaoTecnicoDiretaPct: number;       // 3.00
+  formacaoTecnicoIndiretaPct: number;     // 1.00
+  formacaoGraduacaoDiretaPct: number;     // 8.00 (máx 2 cursos = 16%)
+  formacaoGraduacaoIndiretaPct: number;   // 3.00
+  formacaoPosDiretaPct: number;           // 12.00 (máx 3 cursos = 36%)
+  formacaoPosIndiretaPct: number;         // 3.00
+  formacaoMestradoDiretaPct: number;      // 16.00
+  formacaoMestradoIndiretaPct: number;    // 3.00
+  formacaoDoutoradoDiretaPct: number;     // 20.00
+  formacaoDoutoradoIndiretaPct: number;   // 3.00
+  // Progressão Funcional (Anexo V)
+  progressaoIntersticioAnos: number;      // 2 anos
+  progressaoEstagioProbatorioAnos: number;// 3 anos
+  // Gratificação Participação Comissão Art. 88 (Cód. 1086)
+  comissaoValorUpm: number;               // 4.747
+  comissaoUpmPorAta: number;              // 40 (-> R$ 189,88 / ata)
+  comissaoMaxAtasMes: number;             // 7
+  // Auxílio Alimentação (Cód. 258)
+  auxilioAlimentacaoValor: number;        // 1830.58
+  // Auxílio Saúde Art. 93 (Cód. 187)
+  auxilioSaudeRessarcimentoPct: number;   // 50.00
+  // Mensalidade Associação (Cód. 120)
+  mensalidadeAssociacaoValor: number;     // 30.36
+  // Previdência Municipal — IPESI (Cód. 564)
+  ipesiAliquotaServidorPct: number;       // 14.00
+  ipesiAliquotaPatronalPct: number;       // 15.39
+  // INSS Patronal — RGPS
+  inssPatronalPct: number;                // 20.00
+  inssRatFapPct: number;                  // 1.00
+  // IRRF (Cód. 531 — Lei 15.270/2025 vigente em 2026)
+  irrfDeduccaoDependente: number;         // 189.59
+  irrfDescontoSimplificado: number;       // 607.20
+  irrfRedutor2026Ativo: boolean;          // true
+  irrfIsencaoRendimentoAte: number;       // 5000.00
+  irrfRedutorRendimentoAte: number;       // 7350.00
+  irrfRedutorConstante: number;           // 978.62
+  irrfRedutorFator: number;               // 0.133145
+  // Margem Consignável
+  margemConsignavelMaxPct: number;        // 30.00
+}
+
+export interface EmprestimoConsignado {
+  id: string;
+  employeeId: string;
+  codigoRubrica: string;        // "139", "1025", "969", "1105", etc.
+  descricaoBanco: string;       // "Emprestimo SICREDI", "Emprestimo BB 1", etc.
+  valorParcela: number;
+  parcelaAtual: number;         // Ex: 31 (na referência base de cadastro)
+  totalParcelas: number;        // Ex: 48
+  competenciaReferencia: string;// "2026-11" — permite calcular automaticamente a parcela de qualquer mês!
+  exibirReferenciaNoRecibo: boolean; // No IPM, cód 139 exibe valor na col Referência e os demais exibem 0,00
+  ativo: boolean;
+}
+
+export interface RubricaFixaServidor {
+  id: string;
+  employeeId: string;
+  codigoRubrica: string;
+  descricao: string;
+  tipo: "PROVENTO" | "DESCONTO";
+  referencia: number;
+  valor: number;
+  incidePrevidencia: boolean;
+  incideIrrf: boolean;
+  ativo: boolean;
+}
+
+export interface Employee {
+  id: string;
+  matricula: string;            // Ex: "604095-00"
+  nome: string;                 // Editável livremente (especialmente rotativos: Vereadores / Comissionados)
+  cpf?: string;
+  dataNascimento?: string;
+  regime: RegimeFuncional;
+  cargo: string;                // Ex: "Analista de Controle Interno", "Assessor Parlamentar", "Vereadores"
+  gabineteOuSetor: string;      // Ex: "2 - Controladoria Interna - Câmara de Vereadores"
+  centroCusto: string;          // "01.001.026"
+  dataAdmissao: string;         // "YYYY-MM-DD"
+  dataDesligamento?: string | null;
+  banco?: string;
+  agencia?: string;
+  conta?: string;
+  ativo: boolean;
+
+  // Vínculo com Padrão e Carga Horária
+  padraoCodigo: string;         // "1".."8", "SUB_VER", "SUB_PRES", "ESTAGIO"
+  cargaHorariaSemanal: number;  // Ex: 30 (no Padrão 3 de 10h gera multiplicador 3x automaticamente!)
+
+  // Progressão Funcional (Efetivos — Anexo V)
+  nivelProgressao: number;      // 1 (I) a 15 (XV)
+  mesProgressao: number | null; // 1..12 (mês que sobe de classe)
+  anoProximaProgressao: number | null; // Ex: 2027, 2028
+
+  // Anuênio (Efetivos — Cód. 12)
+  anuenioPct: number;           // Ex: 4.00, 12.00, 35.00
+  mesAniversarioAnuenio: number | null; // 1..12 (campo selecionável de mês do aumento anual de +2%!)
+  anoUltimoAnuenioAplicado: number | null;
+
+  // Capacitação e Formação Acadêmica (Efetivos — sobre Padrão 7)
+  capacitacaoPct: number;       // Ex: 2.00, 4.00, 25.00
+  formacaoEnsinoMedioPct: number; // Cód. 121 (ex: 0, 1.00, 3.00)
+  formacaoTecnicoPct: number;   // Cód. 27 (ex: 0, 1.00, 3.00)
+  formacaoGraduacaoPct: number; // Cód. 980 (ex: 0, 8.00, 16.00)
+  formacaoPosPct: number;       // Cód. 981 (ex: 0, 12.00, 24.00, 36.00)
+  formacaoMestradoPct: number;  // Cód. 982 (ex: 0, 16.00)
+  formacaoDoutoradoPct: number; // Cód. 983 (ex: 0, 20.00)
+
+  // Função Gratificada e Opção Cargo Comissionado (Efetivos)
+  funcaoGratificadaCodigo: string | null; // null, "FG-01", "FG-03", etc.
+  abonoPermanencia: boolean;    // Cód. 1235 (repete valor da Previdência Municipal 564)
+
+  // Benefícios e Descontos Padrão do Cadastro
+  recebeAuxilioAlimentacao: boolean; // Cód. 258
+  auxilioSaudeModo: "NENHUM" | "FAIXA_50PCT" | "VALOR_FIXO";
+  auxilioSaudeFaixaId: number | null;
+  auxilioSaudeValorPlanoMensal: number; // Se FAIXA_50PCT, calcula min(50% plano, teto faixa); se VALOR_FIXO, usa valor direto
+  mensalidadeAssociacao: boolean;// Cód. 120 (R$ 30,36)
+  planoSaudeAspmiTitularValor: number; // Cód. 1082
+  planoSaudeDep1Valor: number;  // Cód. 188
+  planoSaudeDep2Valor: number;  // Cód. 976
+  planoOdontoValor: number;     // Cód. 182
+
+  // Parâmetros Fiscais (INSS / IRRF / Múltiplos Vínculos)
+  dependentesIrrf: number;
+  forcarDescontoSimplificadoIrrf: boolean;
+  outroVinculoBaseInss: number; // Salário de contribuição já tributado em outro vínculo RGPS no mês
+  outroVinculoInssRetido: number; // INSS já retido no outro vínculo (ou calculado automaticamente)
+  outroVinculoBaseIrrf: number; // Base tributável externa somada para apuração de IRRF no mês
+  irrfComplementarFixo: number; // Valor adicional voluntário/ajuste de IRRF mensal
+
+  observacoes?: string;
+}
+
+export interface LancamentoMensalServidor {
+  horasTrabalhadas: number;     // Default 180.00 (ex: 108, 78, 72, 174, 120, 42)
+  horasAuxilioDoencaArt118: number; // Default 0 (ex: Michele 6.00h)
+  atasComissaoArt88: number;    // Default 0 (0 a 7 atas -> Cód. 1086)
+  despesasCoparticipacaoSaude: number; // Cód. 190
+  diariasValor: number;         // Cód. 1160 (Provento) e 1161 (Desconto espelhado)
+  outroVinculoBaseInssMes?: number | null; // Override pontual no mês (ex: mudança de cargo no mesmo mês)
+  outroVinculoBaseIrrfMes?: number | null;
+  irrfOverrideManual?: number | null;      // Se preenchido, força o valor exato do IRRF no mês
+  inssOverrideManual?: number | null;      // Se preenchido, força o valor exato do INSS/IPESI no mês
+  linhasManuais?: LinhaHolerite[];         // Verbas avulsas extras adicionadas no mês
+  codigosExcluidosMes?: string[];          // Permite suprimir uma verba automática específica no mês
+}
+
+export interface LinhaHolerite {
+  codigo: string;
+  descricao: string;
+  tipo: "PROVENTO" | "DESCONTO";
+  referencia: number;
+  valor: number;
+  incidePrevidencia: boolean;
+  incideIrrf: boolean;
+  origem: "AUTOMATICO" | "EMPRESTIMO" | "VARIAVEL" | "MANUAL";
+}
+
+export interface ResultadoHolerite {
+  competencia: string;          // "2026-11"
+  employeeId: string;
+  matricula: string;
+  nome: string;
+  cargo: string;
+  regime: RegimeFuncional;
+  centroCusto: string;
+  gabineteOuSetor: string;
+  dataAdmissao: string;
+  banco?: string;
+  agencia?: string;
+  conta?: string;
+  padraoCodigo: string;
+  nivelProgressao: number;
+  anuenioPctAplicado: number;
+  alertasMes: AlertaEvolucaoMes[];
+  linhas: LinhaHolerite[];
+  totalProventos: number;
+  totalDescontos: number;
+  salarioLiquido: number;
+  salarioBasePrevidencia: number;
+  baseCalculoPatronalRgps: number; // Sem teto para RGPS (Vereadores e Comissionados)
+  baseIrrf: number;
+  margemConsignavelLimite: number;
+  margemConsignavelUsada: number;
+}
+
+export interface AlertaEvolucaoMes {
+  tipo: "ANUENIO" | "PROGRESSAO" | "PARCELA_FINAL_EMPRESTIMO" | "MARGEM_CONSIGNAVEL";
+  employeeId: string;
+  nome: string;
+  descricao: string;
+  valorAnterior?: string;
+  valorNovo?: string;
+}
+
+export interface ResumoRegimeFolha {
+  regime: RegimeFuncional;
+  regimeLabel: string;
+  quantidadeFuncionarios: number;
+  proventosAgrupados: { codigo: string; descricao: string; referenciaTotal: number; valorTotal: number }[];
+  descontosAgrupados: { codigo: string; descricao: string; referenciaTotal: number; valorTotal: number }[];
+  totalProventos: number;
+  totalDescontos: number;
+  totalLiquido: number;
+  encargos: {
+    tipo: "INSS" | "IPESI" | "NENHUM";
+    baseCalculo: number;
+    partePatronalPct: number;
+    partePatronalValor: number;
+    fapPct: number;
+    fapValor: number;
+    totalEncargos: number;
+  };
+  totalBrutoComEncargos: number;
+  totalLiquidoComEncargos: number;
+}
+
+export interface ResumoGeralFolha {
+  competencia: string;
+  porRegime: ResumoRegimeFolha[];
+  proventosGerais: { codigo: string; descricao: string; referenciaTotal: number; valorTotal: number }[];
+  descontosGerais: { codigo: string; descricao: string; referenciaTotal: number; valorTotal: number }[];
+  totalFuncionarios: number;
+  totalProventos: number;
+  totalDescontos: number;
+  totalLiquido: number;
+  encargosInssBase: number;
+  encargosInssPatronal: number;
+  encargosInssFap: number;
+  encargosInssTotal: number;
+  encargosIpesiBase: number;
+  encargosIpesiTotal: number;
+  totalEncargosPatronais: number;
+  totalGeralBrutoComEncargos: number;
+  totalGeralLiquidoComEncargos: number;
+  alertasCompetencia: AlertaEvolucaoMes[];
+}

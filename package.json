@@ -1,0 +1,27 @@
+{
+  "name": "recursos-humanos-camara-itapoa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema de Gestão de Recursos Humanos e Folha de Pagamento — Câmara Municipal de Itapoá-SC",
+  "scripts": {
+    "dev": "next dev --port 3010",
+    "build": "next build",
+    "start": "next start --port 3010",
+    "admin:senha": "tsx scripts/set-admin-password.ts",
+    "verify:folha": "tsx scripts/verify-11-2026.ts"
+  },
+  "dependencies": {
+    "jose": "^6.0.10",
+    "next": "^15.2.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.8",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

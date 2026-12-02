@@ -1,0 +1,38 @@
+# Atlas do Código (`CODEBASE_MAP.md`) — Recursos Humanos & Folha de Pagamento
+
+Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://recursoshumanos.camaraitapoa.sc.gov.br`).
+
+## 1. Domínio Central e Motor de Cálculo (`src/core/`)
+- [`src/core/types.ts`](../src/core/types.ts): Contratos TypeScript de todos os regimes (`AGENTE_POLITICO`, `ESTATUTARIO`, `COMISSIONADO`, `ESTAGIARIO`), Padrões, Progressão Funcional, Configurações de Verbas, Empréstimos Consignados, Lançamentos Mensais, Holerites e Resumo Geral.
+- [`src/core/payroll-engine.ts`](../src/core/payroll-engine.ts): Motor puro e determinístico de cálculo centesimal da folha (`calcularHoleriteServidor`, `consolidarResumoGeralFolha`, `avaliarEvolucaoServidorNaCompetencia`, `calcularInssProgressivo`).
+- [`src/core/seed-2026.ts`](../src/core/seed-2026.ts): Tabelas oficiais de 2026 (LC 76/2019 + LC 219/2026, Anexo V Res. 07/2014, Anexo II LC 44/2014, INSS/IRRF 2026) + os 36 vínculos e 32 consignados reais de `11/2026`.
+
+## 2. Persistência SQLite WAL & Utilitários (`src/services/` e `src/lib/`)
+- [`src/services/db.ts`](../src/services/db.ts): Banco SQLite nativo (`node:sqlite` WAL) em `data/rh-folha.db` com tabelas `users`, `settings`, `padroes_vencimento`, `employees`, `emprestimos`, `rubricas_fixas`, `competencias`, `lancamentos_mensais` e `audit_logs`.
+- [`src/lib/password.ts`](../src/lib/password.ts): Hash e verificação de senha com `scryptSync` + `timingSafeEqual`.
+- [`src/lib/session-token.ts`](../src/lib/session-token.ts) & [`src/lib/api-auth.ts`](../src/lib/api-auth.ts): Sessão JWT `HS256` em cookie `HttpOnly` (`cm_itapoa_rh_session`).
+- [`src/lib/formatters.ts`](../src/lib/formatters.ts): Formatação monetária `pt-BR`, competência `MM/AAAA` e nomes de meses.
+- [`src/middleware.ts`](../src/middleware.ts): Proteção de todas as rotas autenticadas e redirecionamento para `/login`.
+
+## 3. Endpoints REST (`src/app/api/`)
+- [`src/app/api/auth/login/route.ts`](../src/app/api/auth/login/route.ts), [`logout/route.ts`](../src/app/api/auth/logout/route.ts), [`me/route.ts`](../src/app/api/auth/me/route.ts): Autenticação de usuários.
+- [`src/app/api/users/route.ts`](../src/app/api/users/route.ts): Criação de contas de acesso e redefinição de senhas.
+- [`src/app/api/folha/route.ts`](../src/app/api/folha/route.ts): Cálculo da competência `AAAA-MM`, lançamentos variáveis do mês, abertura, fechamento com snapshot imutável e reabertura.
+- [`src/app/api/employees/route.ts`](../src/app/api/employees/route.ts): CRUD de servidores efetivos, comissionados/vereadores rotativos, estagiários, empréstimos consignados e rubricas fixas.
+- [`src/app/api/padroes/route.ts`](../src/app/api/padroes/route.ts): CRUD de padrões de vencimento, percentuais de progressão funcional (I–XV) e simulador/aplicador de RGA %.
+- [`src/app/api/config/route.ts`](../src/app/api/config/route.ts): Configuração individual de cada verba, FGs, Auxílio Saúde, INSS, IPESI, IRRF e auditoria.
+
+## 4. Páginas e Componentes de Interface (`src/app/` e `src/components/`)
+- [`src/app/login/page.tsx`](../src/app/login/page.tsx): Tela institucional de login (`/login`).
+- [`src/components/AppShell.tsx`](../src/components/AppShell.tsx): Layout autenticado com barra lateral responsiva.
+- [`src/components/FolhaMensalClient.tsx`](../src/components/FolhaMensalClient.tsx): Painel principal da folha mensal (`/`), alertas automáticos de Anuênio/Progressão, editor do mês + preview do holerite e Resumo Geral Analítico.
+- [`src/components/OfficialPayslipView.tsx`](../src/components/OfficialPayslipView.tsx): Renderizador fiel do Recibo de Pagamento da Câmara Municipal de Itapoá.
+- [`src/app/(protected)/servidores/page.tsx`](../src/app/(protected)/servidores/page.tsx): Gestão de servidores efetivos, cargos rotativos (vereadores/comissionados) e consignados (`/servidores`).
+- [`src/app/(protected)/padroes/page.tsx`](../src/app/(protected)/padroes/page.tsx): Página dedicada de Padrões de Vencimento, Matriz de Progressão I–XV e Simulador RGA (`/padroes`).
+- [`src/app/(protected)/configuracoes/page.tsx`](../src/app/(protected)/configuracoes/page.tsx): Parametrização de cada verba/alíquota, usuários e auditoria (`/configuracoes`).
+- [`src/app/(protected)/imprimir/page.tsx`](../src/app/(protected)/imprimir/page.tsx): Impressão A4 limpa / Exportação PDF de Holerites e Resumo Geral (`/imprimir`).
+
+## 5. Scripts e Infraestrutura (`scripts/` e `deploy/`)
+- [`scripts/verify-11-2026.ts`](../scripts/verify-11-2026.ts): Auditoria automatizada que valida os 36 holerites e o Resumo Geral de `11/2026` ao centavo (`npm run verify:folha`).
+- [`scripts/set-admin-password.ts`](../scripts/set-admin-password.ts): Utilitário CLI para redefinição segura da senha admin.
+- [`deploy/recursoshumanos.service`](../deploy/recursoshumanos.service), [`deploy/nginx-recursoshumanos.conf`](../deploy/nginx-recursoshumanos.conf) e [`deploy-vps.sh`](../deploy-vps.sh): Automação de deploy na VPS (`177.153.60.71`, porta `3010`, SSL Let's Encrypt).

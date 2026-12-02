@@ -1,0 +1,17 @@
+[Unit]
+Description=Recursos Humanos e Folha de Pagamento - Camara Municipal de Itapoa
+After=network.target
+
+[Service]
+Type=simple
+User=ticamitp
+WorkingDirectory=/var/www/recursoshumanos
+Environment=NODE_ENV=production
+Environment=PORT=3010
+EnvironmentFile=-/var/www/recursoshumanos/.env
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
