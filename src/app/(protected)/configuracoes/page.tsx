@@ -485,14 +485,80 @@ export default function ConfiguracoesPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-alim">Auxílio Alimentação Mensal (Cód. 258 — R$)</label>
-                <input
-                  id="cfg-alim"
-                  type="number"
-                  step="0.01"
-                  value={config.auxilioAlimentacaoValor}
+                <label htmlFor="cfg-alim-modo">Regra do Auxílio Alimentação (Cód. 258)</label>
+                <select
+                  id="cfg-alim-modo"
+                  value={config.auxilioAlimentacaoModo || "PERCENTUAL_PADRAO"}
                   onChange={(e) =>
-                    setConfig({ ...config, auxilioAlimentacaoValor: Number(e.target.value) })
+                    setConfig({
+                      ...config,
+                      auxilioAlimentacaoModo: e.target.value as "PERCENTUAL_PADRAO" | "VALOR_FIXO",
+                    })
+                  }
+                >
+                  <option value="PERCENTUAL_PADRAO">
+                    Percentual sobre o Padrão {config.auxilioAlimentacaoPadraoCodigo || "7"} (Resolução)
+                  </option>
+                  <option value="VALOR_FIXO">Valor Fixo Manual (R$)</option>
+                </select>
+              </div>
+              {(config.auxilioAlimentacaoModo || "PERCENTUAL_PADRAO") === "PERCENTUAL_PADRAO" ? (
+                <div className="field">
+                  <label htmlFor="cfg-alim-pct">
+                    % Auxílio Alimentação sobre Padrão {config.auxilioAlimentacaoPadraoCodigo || "7"}
+                  </label>
+                  <span className="field-hint">
+                    Hoje ={" "}
+                    {formatCurrency(
+                      round2(
+                        (padroes.find(
+                          (p) => p.codigo === (config.auxilioAlimentacaoPadraoCodigo || "7")
+                        )?.valorBase || 13075.6) *
+                          ((config.auxilioAlimentacaoPercentual ?? 14) / 100)
+                      )
+                    )}
+                  </span>
+                  <input
+                    id="cfg-alim-pct"
+                    type="number"
+                    step="0.1"
+                    value={config.auxilioAlimentacaoPercentual ?? 14}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        auxilioAlimentacaoPercentual: Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="field">
+                  <label htmlFor="cfg-alim">Auxílio Alimentação Fixo (R$)</label>
+                  <input
+                    id="cfg-alim"
+                    type="number"
+                    step="0.01"
+                    value={config.auxilioAlimentacaoValor}
+                    onChange={(e) =>
+                      setConfig({ ...config, auxilioAlimentacaoValor: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor="cfg-ant-port">Antecedência Alerta de Portaria (Meses)</label>
+                <span className="field-hint">Avisa antes de vencer Anuênio/Progressão</span>
+                <input
+                  id="cfg-ant-port"
+                  type="number"
+                  min="0"
+                  max="6"
+                  value={config.mesesAntecedenciaAlertaPortaria ?? 2}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      mesesAntecedenciaAlertaPortaria: Number(e.target.value),
+                    })
                   }
                 />
               </div>

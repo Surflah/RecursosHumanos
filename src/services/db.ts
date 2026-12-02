@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
+  CategoriaEvolucaoVerba,
   ConfiguracaoGeralFolha,
   Employee,
   EmprestimoConsignado,
@@ -10,9 +11,11 @@ import {
   FaixaInss,
   FaixaIrrf,
   FuncaoGratificadaConfig,
+  HistoricoEvolucaoVerba,
   LancamentoMensalServidor,
   NivelProgressao,
   PadraoVencimento,
+  ParametroIndividual13,
   ResultadoHolerite,
   ResumoGeralFolha,
   RubricaFixaServidor,
@@ -135,6 +138,25 @@ function initSchemaAndSeed(db: DatabaseSync): void {
       FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS historico_evolucoes (
+      id TEXT PRIMARY KEY,
+      employee_id TEXT NOT NULL,
+      categoria TEXT NOT NULL,
+      competencia_vigencia TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS parametros_13 (
+      ano INTEGER NOT NULL,
+      employee_id TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (ano, employee_id),
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
     CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       acao TEXT NOT NULL,
@@ -239,6 +261,245 @@ function initSchemaAndSeed(db: DatabaseSync): void {
       insLanc.run("2026-11", empId, JSON.stringify(lanc), now);
     }
   }
+
+  // Seed inicial automático do Histórico de Evoluções/Portarias caso a tabela ainda esteja vazia
+  const histCount = db
+    .prepare("SELECT COUNT(*) as c FROM historico_evolucoes")
+    .get() as { c: number };
+  if (histCount.c === 0) {
+    const empRows = db
+      .prepare("SELECT data_json FROM employees")
+      .all() as Array<{ data_json: string }>;
+    const insHist = db.prepare(
+      `INSERT INTO historico_evolucoes
+       (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+
+    for (const r of empRows) {
+      const emp = JSON.parse(r.data_json) as Employee;
+      const itens = construirHistoricoInicialDoServidor(emp);
+      for (const item of itens) {
+        insHist.run(
+          item.id,
+          item.employeeId,
+          item.categoria,
+          item.competenciaVigencia,
+          JSON.stringify(item),
+          now
+        );
+      }
+    }
+  }
+}
+
+function construirHistoricoInicialDoServidor(emp: Employee): HistoricoEvolucaoVerba[] {
+  const lista: HistoricoEvolucaoVerba[] = [];
+  const admAno = Number(emp.dataAdmissao.slice(0, 4)) || 2025;
+  const admMes = Number(emp.dataAdmissao.slice(5, 7)) || 1;
+  const compAdm = `${admAno}-${String(admMes).padStart(2, "0")}`;
+
+  if (emp.regime === "ESTATUTARIO") {
+    // 1. Progressão Funcional: ingresso Nível I + evolução até nível atual
+    lista.push({
+      id: `hist-prog-adm-${emp.id}`,
+      employeeId: emp.id,
+      categoria: "PROGRESSAO",
+      competenciaVigencia: compAdm,
+      dataAto: emp.dataAdmissao,
+      numeroPortaria: "Portaria de Nomeação / Posse",
+      processoOuCurso: `Ingresso no cargo de ${emp.cargo} — Padrão ${emp.padraoCodigo} (Nível I / Classe B)`,
+      referenciaAnterior: 1,
+      referenciaNova: 1,
+      status: emp.nivelProgressao === 1 ? "VIGENTE" : "HISTORICO",
+      observacoes: "Enquadramento inicial na posse.",
+    });
+
+    if (emp.nivelProgressao > 1) {
+      // Reconstrói os degraus intermediários até o nível atual para consulta e preenchimento das portarias
+      const mesProg = emp.mesProgressao || admMes;
+      const ultimoAnoProg = (emp.anoProximaProgressao || 2027) - 2;
+      const qtdSubidas = emp.nivelProgressao - 1;
+      for (let step = 1; step <= qtdSubidas; step++) {
+        const nivNovo = 1 + step;
+        const anoStep = ultimoAnoProg - (qtdSubidas - step) * 2;
+        const compStep = `${Math.max(admAno + 2, anoStep)}-${String(mesProg).padStart(2, "0")}`;
+        const nivInfo = SEED_NIVEIS_PROGRESSAO.find((n) => n.nivel === nivNovo);
+        lista.push({
+          id: `hist-prog-${emp.id}-${nivNovo}`,
+          employeeId: emp.id,
+          categoria: "PROGRESSAO",
+          competenciaVigencia: compStep > "2026-11" ? "2026-11" : compStep,
+          dataAto: `${compStep.slice(0, 4)}-${compStep.slice(5, 7)}-01`,
+          numeroPortaria: "",
+          processoOuCurso: `Progressão Funcional para Nível ${nivInfo?.romano} / Classe ${nivInfo?.classeLetra} (+${nivInfo?.percentual}%)`,
+          referenciaAnterior: nivNovo - 1,
+          referenciaNova: nivNovo,
+          status: nivNovo === emp.nivelProgressao ? "VIGENTE" : "HISTORICO",
+          observacoes: "Informe o nº da Portaria correspondente para arquivo histórico.",
+        });
+      }
+    }
+
+    // 2. Anuênio: degraus de +2% ao ano até o percentual atual
+    if (emp.anuenioPct > 0) {
+      const mesAnu = emp.mesAniversarioAnuenio || admMes;
+      if (emp.anuenioPct <= 14) {
+        const passos = Math.floor(emp.anuenioPct / 2);
+        for (let i = 1; i <= passos; i++) {
+          const pctNovo = i * 2;
+          const anoRef = (emp.anoUltimoAnuenioAplicado || 2026) - (passos - i);
+          const compRef = `${anoRef}-${String(mesAnu).padStart(2, "0")}`;
+          lista.push({
+            id: `hist-anu-${emp.id}-${pctNovo}`,
+            employeeId: emp.id,
+            categoria: "ANUENIO",
+            competenciaVigencia: compRef > "2026-11" ? "2026-11" : compRef,
+            dataAto: `${anoRef}-${String(mesAnu).padStart(2, "0")}-01`,
+            numeroPortaria: "",
+            processoOuCurso: `${i}º Anuênio por Tempo de Serviço (+2%)`,
+            referenciaAnterior: pctNovo - 2,
+            referenciaNova: pctNovo,
+            status: i === passos ? "VIGENTE" : "HISTORICO",
+            observacoes: "Art. 84 LC 44/2014 e Art. 23 Res. 07/2014.",
+          });
+        }
+      } else {
+        lista.push({
+          id: `hist-anu-atual-${emp.id}`,
+          employeeId: emp.id,
+          categoria: "ANUENIO",
+          competenciaVigencia: `${emp.anoUltimoAnuenioAplicado || 2026}-${String(mesAnu).padStart(2, "0")}`,
+          dataAto: `${emp.anoUltimoAnuenioAplicado || 2026}-${String(mesAnu).padStart(2, "0")}-01`,
+          numeroPortaria: "",
+          processoOuCurso:
+            emp.anuenioPct >= 35
+              ? "Teto Legal de Anuênio atingido (35,00%)"
+              : `Posição acumulada de Anuênio (${emp.anuenioPct}%)`,
+          referenciaAnterior: Math.max(0, emp.anuenioPct - 2),
+          referenciaNova: emp.anuenioPct,
+          status: "VIGENTE",
+          observacoes: "Você pode adicionar os marcos anteriores ou registrar a portaria vigente.",
+        });
+      }
+    }
+
+    // 3. Adicional de Capacitação (2%/curso sobre Padrão 7)
+    if (emp.capacitacaoPct > 0) {
+      const qtdCursosEstimada = Math.round(emp.capacitacaoPct / 2);
+      lista.push({
+        id: `hist-cap-${emp.id}`,
+        employeeId: emp.id,
+        categoria: "CAPACITACAO",
+        competenciaVigencia: "2026-01",
+        dataAto: "2026-01-02",
+        numeroPortaria: "",
+        processoOuCurso: `Incentivo à Capacitação acumulado (${emp.capacitacaoPct}% sobre Padrão 7${
+          emp.capacitacaoPct < 25 ? ` — ~${qtdCursosEstimada} curso(s) de 80h` : " — Teto 25%"
+        })`,
+        referenciaAnterior: 0,
+        referenciaNova: emp.capacitacaoPct,
+        status: "VIGENTE",
+        observacoes: "Art. 22 §§ 1º a 3º da Resolução nº 07/2014.",
+      });
+    }
+
+    // 4. Formações Acadêmicas (sobre Padrão 7)
+    const formMap: Array<{
+      cat: CategoriaEvolucaoVerba;
+      pct: number;
+      titulo: string;
+    }> = [
+      {
+        cat: "FORMACAO_ENSINO_MEDIO",
+        pct: emp.formacaoEnsinoMedioPct,
+        titulo: "Adicional Formação Ensino Médio",
+      },
+      {
+        cat: "FORMACAO_TECNICO",
+        pct: emp.formacaoTecnicoPct,
+        titulo: "Adicional Formação Curso Técnico",
+      },
+      {
+        cat: "FORMACAO_GRADUACAO",
+        pct: emp.formacaoGraduacaoPct,
+        titulo: `Adicional Formação Graduação (${Math.round(emp.formacaoGraduacaoPct / 8) || 1} curso[s])`,
+      },
+      {
+        cat: "FORMACAO_POS",
+        pct: emp.formacaoPosPct,
+        titulo: `Adicional Pós-Graduação / Especialização (${Math.round(emp.formacaoPosPct / 12) || 1} curso[s])`,
+      },
+      {
+        cat: "FORMACAO_MESTRADO",
+        pct: emp.formacaoMestradoPct,
+        titulo: "Adicional Mestrado Stricto Sensu",
+      },
+      {
+        cat: "FORMACAO_DOUTORADO",
+        pct: emp.formacaoDoutoradoPct,
+        titulo: "Adicional Doutorado Stricto Sensu",
+      },
+    ];
+
+    for (const fm of formMap) {
+      if (fm.pct > 0) {
+        lista.push({
+          id: `hist-${fm.cat.toLowerCase()}-${emp.id}`,
+          employeeId: emp.id,
+          categoria: fm.cat,
+          competenciaVigencia: "2026-01",
+          dataAto: "2026-01-02",
+          numeroPortaria: "",
+          processoOuCurso: `${fm.titulo} — ${fm.pct}% sobre Padrão 7`,
+          referenciaAnterior: 0,
+          referenciaNova: fm.pct,
+          status: "VIGENTE",
+          observacoes: "Homologado pela Comissão de Avaliação de Titulação (Art. 22 §4º).",
+        });
+      }
+    }
+
+    // 5. Função Gratificada
+    if (emp.funcaoGratificadaCodigo) {
+      const fgSeed = SEED_FUNCOES_GRATIFICADAS.find(
+        (f) => f.codigo === emp.funcaoGratificadaCodigo
+      );
+      lista.push({
+        id: `hist-fg-${emp.id}`,
+        employeeId: emp.id,
+        categoria: "FUNCAO_GRATIFICADA",
+        competenciaVigencia: "2026-01",
+        dataAto: "2026-01-02",
+        numeroPortaria: "",
+        processoOuCurso: `Designação para ${emp.funcaoGratificadaCodigo} (${fgSeed?.descricao || ""})`,
+        referenciaAnterior: 0,
+        referenciaNova: fgSeed?.valor || 1,
+        codigoAuxiliar: emp.funcaoGratificadaCodigo,
+        status: "VIGENTE",
+        observacoes: "Designação por Portaria da Presidência da Mesa.",
+      });
+    }
+
+    // 6. Abono de Permanência
+    if (emp.abonoPermanencia) {
+      lista.push({
+        id: `hist-abono-${emp.id}`,
+        employeeId: emp.id,
+        categoria: "ABONO_PERMANENCIA",
+        competenciaVigencia: "2026-01",
+        dataAto: "2026-01-02",
+        numeroPortaria: "",
+        processoOuCurso: "Concessão de Abono de Permanência (equivalente à contribuição IPESI)",
+        referenciaAnterior: 0,
+        referenciaNova: 14,
+        status: "VIGENTE",
+        observacoes: "Reembolso integral da contribuição previdenciária municipal.",
+      });
+    }
+  }
+
+  return lista;
 }
 
 export function logAudit(acao: string, entidade: string, detalhes: string, usuario: string): void {
@@ -682,13 +943,23 @@ export function calcularFolhaDaCompetencia(competencia: string): FolhaCalculadaC
 
   const allLoans = listEmprestimos();
   const allFixas = listRubricasFixas();
+  const allHistorico = listHistoricoEvolucoes();
   const lancamentosMap = getLancamentosCompetencia(competencia);
 
   const holerites = employees.map((emp) => {
     const empLoans = allLoans.filter((l) => l.employeeId === emp.id && l.ativo);
     const empFixas = allFixas.filter((r) => r.employeeId === emp.id && r.ativo);
+    const empHist = allHistorico.filter((h) => h.employeeId === emp.id);
     const lanc = lancamentosMap[emp.id];
-    return calcularHoleriteServidor(emp, competencia, tables, lanc, empLoans, empFixas);
+    return calcularHoleriteServidor(
+      emp,
+      competencia,
+      tables,
+      lanc,
+      empLoans,
+      empFixas,
+      empHist
+    );
   });
 
   const resumo = consolidarResumoGeralFolha(competencia, holerites, tables.config);
@@ -826,4 +1097,218 @@ export function listRecentAuditLogs(limit = 40): Array<{
     usuario: r.usuario,
     createdAt: r.created_at,
   }));
+}
+
+export function listHistoricoEvolucoes(
+  employeeId?: string,
+  categoria?: CategoriaEvolucaoVerba
+): HistoricoEvolucaoVerba[] {
+  const db = getDb();
+  let sql = "SELECT data_json FROM historico_evolucoes WHERE 1=1";
+  const params: string[] = [];
+
+  if (employeeId) {
+    sql += " AND employee_id = ?";
+    params.push(employeeId);
+  }
+  if (categoria) {
+    sql += " AND categoria = ?";
+    params.push(categoria);
+  }
+  sql += " ORDER BY competencia_vigencia DESC, updated_at DESC";
+
+  const rows = db.prepare(sql).all(...params) as Array<{ data_json: string }>;
+  return rows.map((r) => JSON.parse(r.data_json) as HistoricoEvolucaoVerba);
+}
+
+/**
+ * Sincroniza a ficha funcional do servidor com o registro vigente mais recente daquela categoria
+ * (para que alterações em Portarias/Histórico produzam efeito imediato no cadastro e no cálculo).
+ */
+export function sincronizarServidorPorCategoriaHistorico(
+  employeeId: string,
+  categoria: CategoriaEvolucaoVerba,
+  usuario: string
+): void {
+  const emp = getEmployeeById(employeeId);
+  if (!emp) return;
+
+  const hojeComp = new Date().toISOString().slice(0, 7);
+  const compRef = hojeComp < "2026-11" ? "2026-12" : hojeComp;
+
+  const itens = listHistoricoEvolucoes(employeeId, categoria)
+    .filter((h) => h.status !== "SUSPENSO" && h.competenciaVigencia <= compRef)
+    .sort((a, b) => a.competenciaVigencia.localeCompare(b.competenciaVigencia));
+
+  const ultimo = itens.length > 0 ? itens[itens.length - 1] : null;
+  const tables = getPayrollContextTables();
+
+  switch (categoria) {
+    case "ANUENIO":
+      if (ultimo) {
+        emp.anuenioPct = ultimo.referenciaNova;
+        const [anoVig] = ultimo.competenciaVigencia.split("-").map(Number);
+        if (anoVig) emp.anoUltimoAnuenioAplicado = anoVig;
+      } else {
+        emp.anuenioPct = 0;
+      }
+      break;
+    case "PROGRESSAO":
+      if (ultimo) {
+        const niv = Math.max(1, Math.min(15, Math.round(ultimo.referenciaNova)));
+        emp.nivelProgressao = niv;
+        const [anoVig, mesVig] = ultimo.competenciaVigencia.split("-").map(Number);
+        if (niv >= 15) {
+          emp.anoProximaProgressao = null;
+        } else if (anoVig && mesVig) {
+          emp.mesProgressao = emp.mesProgressao || mesVig;
+          emp.anoProximaProgressao = anoVig + tables.config.progressaoIntersticioAnos;
+        }
+      } else {
+        emp.nivelProgressao = 1;
+      }
+      break;
+    case "CAPACITACAO":
+      emp.capacitacaoPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_ENSINO_MEDIO":
+      emp.formacaoEnsinoMedioPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_TECNICO":
+      emp.formacaoTecnicoPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_GRADUACAO":
+      emp.formacaoGraduacaoPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_POS":
+      emp.formacaoPosPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_MESTRADO":
+      emp.formacaoMestradoPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FORMACAO_DOUTORADO":
+      emp.formacaoDoutoradoPct = ultimo ? ultimo.referenciaNova : 0;
+      break;
+    case "FUNCAO_GRATIFICADA":
+      emp.funcaoGratificadaCodigo =
+        ultimo && ultimo.referenciaNova > 0 && ultimo.codigoAuxiliar
+          ? ultimo.codigoAuxiliar
+          : null;
+      break;
+    case "ABONO_PERMANENCIA":
+      emp.abonoPermanencia = ultimo ? ultimo.referenciaNova > 0 : false;
+      break;
+    default:
+      break;
+  }
+
+  upsertEmployee(emp, usuario);
+}
+
+export function upsertHistoricoEvolucao(
+  item: HistoricoEvolucaoVerba,
+  usuario: string
+): HistoricoEvolucaoVerba {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const id = item.id || `hist-${randomUUID().slice(0, 8)}`;
+  const normalized: HistoricoEvolucaoVerba = {
+    ...item,
+    id,
+    updatedAt: now,
+  };
+
+  db.prepare(
+    `INSERT INTO historico_evolucoes
+     (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       employee_id = excluded.employee_id,
+       categoria = excluded.categoria,
+       competencia_vigencia = excluded.competencia_vigencia,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  ).run(
+    id,
+    normalized.employeeId,
+    normalized.categoria,
+    normalized.competenciaVigencia,
+    JSON.stringify(normalized),
+    now
+  );
+
+  sincronizarServidorPorCategoriaHistorico(
+    normalized.employeeId,
+    normalized.categoria,
+    usuario
+  );
+
+  logAudit(
+    "SALVAR_HISTORICO_VERBA",
+    `${normalized.categoria} (${normalized.competenciaVigencia})`,
+    `Portaria: ${normalized.numeroPortaria || "s/n"} • Ref: ${normalized.referenciaAnterior} -> ${normalized.referenciaNova}`,
+    usuario
+  );
+
+  return normalized;
+}
+
+export function deleteHistoricoEvolucao(id: string, usuario: string): void {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT data_json FROM historico_evolucoes WHERE id = ?")
+    .get(id) as { data_json: string } | undefined;
+
+  db.prepare("DELETE FROM historico_evolucoes WHERE id = ?").run(id);
+
+  if (row) {
+    const parsed = JSON.parse(row.data_json) as HistoricoEvolucaoVerba;
+    sincronizarServidorPorCategoriaHistorico(parsed.employeeId, parsed.categoria, usuario);
+    logAudit(
+      "REMOVER_HISTORICO_VERBA",
+      `${parsed.categoria} (${parsed.competenciaVigencia})`,
+      `Registro histórico ${id} removido.`,
+      usuario
+    );
+  }
+}
+
+export function getParametros13PorAno(ano: number): Record<string, ParametroIndividual13> {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT employee_id, data_json FROM parametros_13 WHERE ano = ?")
+    .all(ano) as Array<{ employee_id: string; data_json: string }>;
+
+  const map: Record<string, ParametroIndividual13> = {};
+  for (const r of rows) {
+    try {
+      map[r.employee_id] = JSON.parse(r.data_json) as ParametroIndividual13;
+    } catch {
+      // ignore invalid
+    }
+  }
+  return map;
+}
+
+export function saveParametro13(
+  ano: number,
+  param: ParametroIndividual13,
+  usuario: string
+): void {
+  const db = getDb();
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO parametros_13 (ano, employee_id, data_json, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(ano, employee_id) DO UPDATE SET
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  ).run(ano, param.employeeId, JSON.stringify(param), now);
+
+  logAudit(
+    "SIMULACAO_13",
+    `${ano} / ${param.employeeId}`,
+    "Parâmetros de simulação do 13º salário salvos.",
+    usuario
+  );
 }

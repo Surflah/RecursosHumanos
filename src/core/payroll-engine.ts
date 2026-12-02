@@ -1,5 +1,6 @@
 import {
   AlertaEvolucaoMes,
+  CategoriaEvolucaoVerba,
   ConfiguracaoGeralFolha,
   Employee,
   EmprestimoConsignado,
@@ -7,6 +8,7 @@ import {
   FaixaInss,
   FaixaIrrf,
   FuncaoGratificadaConfig,
+  HistoricoEvolucaoVerba,
   LancamentoMensalServidor,
   LinhaHolerite,
   NivelProgressao,
@@ -17,7 +19,7 @@ import {
   ResumoRegimeFolha,
   RubricaFixaServidor,
 } from "./types";
-import { nomeMes } from "@/lib/formatters";
+import { formatCompetenciaBr, nomeMes } from "@/lib/formatters";
 
 export function round2(val: number): number {
   return Math.round((val + Number.EPSILON) * 100) / 100;
@@ -46,6 +48,107 @@ export function diffCompetenciasMeses(compA: string, compB: string): number {
   const a = parseCompetencia(compA);
   const b = parseCompetencia(compB);
   return (a.ano - b.ano) * 12 + (a.mes - b.mes);
+}
+
+export function somarMesesCompetencia(competencia: string, meses: number): string {
+  const { ano, mes } = parseCompetencia(competencia);
+  const total = ano * 12 + (mes - 1) + meses;
+  const novoAno = Math.floor(total / 12);
+  const novoMes = (total % 12) + 1;
+  return `${novoAno}-${String(novoMes).padStart(2, "0")}`;
+}
+
+/**
+ * Calcula o valor cheio mensal do Auxílio Alimentação (Resolução: 14% do Padrão 7 por padrão).
+ */
+export function obterValorAuxilioAlimentacaoCheio(tables: PayrollContextTables): number {
+  const { config, padroes } = tables;
+  if (config.auxilioAlimentacaoModo === "VALOR_FIXO") {
+    return round2(config.auxilioAlimentacaoValor);
+  }
+  const codPadrao = config.auxilioAlimentacaoPadraoCodigo || "7";
+  const pct = config.auxilioAlimentacaoPercentual ?? 14.0;
+  const pad = padroes.find((p) => p.codigo === codPadrao);
+  const base = pad ? pad.valorBase : 13075.6;
+  return round2(base * (pct / 100));
+}
+
+/**
+ * Aplica os registros de evolução histórica (Portarias/Títulos) vigentes até a competência informada.
+ */
+export function resolverEmployeeComHistoricoNaCompetencia(
+  employee: Employee,
+  competencia: string,
+  historicoServidor: HistoricoEvolucaoVerba[] = []
+): Employee {
+  if (!historicoServidor || historicoServidor.length === 0) return employee;
+
+  const validos = historicoServidor
+    .filter((h) => h.status !== "SUSPENSO" && h.competenciaVigencia <= competencia)
+    .sort((a, b) => {
+      if (a.competenciaVigencia !== b.competenciaVigencia) {
+        return a.competenciaVigencia.localeCompare(b.competenciaVigencia);
+      }
+      return (a.dataAto || "").localeCompare(b.dataAto || "");
+    });
+
+  if (validos.length === 0) return employee;
+
+  const ultimoPorCat = new Map<CategoriaEvolucaoVerba, HistoricoEvolucaoVerba>();
+  for (const item of validos) {
+    ultimoPorCat.set(item.categoria, item);
+  }
+
+  const clone: Employee = { ...employee };
+  const [anoComp] = competencia.split("-").map(Number);
+
+  const anu = ultimoPorCat.get("ANUENIO");
+  if (anu) {
+    clone.anuenioPct = anu.referenciaNova;
+    const [anoVig] = anu.competenciaVigencia.split("-").map(Number);
+    if (anoVig && (!clone.anoUltimoAnuenioAplicado || anoVig >= clone.anoUltimoAnuenioAplicado)) {
+      clone.anoUltimoAnuenioAplicado = Math.min(anoComp, anoVig);
+    }
+  }
+
+  const prog = ultimoPorCat.get("PROGRESSAO");
+  if (prog) {
+    clone.nivelProgressao = Math.max(1, Math.min(15, Math.round(prog.referenciaNova)));
+  }
+
+  const cap = ultimoPorCat.get("CAPACITACAO");
+  if (cap) clone.capacitacaoPct = cap.referenciaNova;
+
+  const em = ultimoPorCat.get("FORMACAO_ENSINO_MEDIO");
+  if (em) clone.formacaoEnsinoMedioPct = em.referenciaNova;
+
+  const tec = ultimoPorCat.get("FORMACAO_TECNICO");
+  if (tec) clone.formacaoTecnicoPct = tec.referenciaNova;
+
+  const grad = ultimoPorCat.get("FORMACAO_GRADUACAO");
+  if (grad) clone.formacaoGraduacaoPct = grad.referenciaNova;
+
+  const pos = ultimoPorCat.get("FORMACAO_POS");
+  if (pos) clone.formacaoPosPct = pos.referenciaNova;
+
+  const mest = ultimoPorCat.get("FORMACAO_MESTRADO");
+  if (mest) clone.formacaoMestradoPct = mest.referenciaNova;
+
+  const dout = ultimoPorCat.get("FORMACAO_DOUTORADO");
+  if (dout) clone.formacaoDoutoradoPct = dout.referenciaNova;
+
+  const fg = ultimoPorCat.get("FUNCAO_GRATIFICADA");
+  if (fg) {
+    clone.funcaoGratificadaCodigo =
+      fg.referenciaNova > 0 && fg.codigoAuxiliar ? fg.codigoAuxiliar : null;
+  }
+
+  const abono = ultimoPorCat.get("ABONO_PERMANENCIA");
+  if (abono) {
+    clone.abonoPermanencia = abono.referenciaNova > 0;
+  }
+
+  return clone;
 }
 
 /**
@@ -79,7 +182,8 @@ export function avaliarEvolucaoServidorNaCompetencia(
   employee: Employee,
   competencia: string,
   config: ConfiguracaoGeralFolha,
-  niveis: NivelProgressao[]
+  niveis: NivelProgressao[],
+  historicoServidor: HistoricoEvolucaoVerba[] = []
 ): {
   anuenioPctEfetivo: number;
   nivelProgressaoEfetivo: number;
@@ -94,8 +198,20 @@ export function avaliarEvolucaoServidorNaCompetencia(
   }
 
   const { ano, mes } = parseCompetencia(competencia);
+  const antecedenciaMeses = config.mesesAntecedenciaAlertaPortaria ?? 2;
 
-  // 1. Anuênio: se mês da competência >= mês de aniversário num ano posterior ao último aplicado
+  const buscarPortaria = (cat: CategoriaEvolucaoVerba, compAlvo: string): string | null => {
+    const achou = historicoServidor.find(
+      (h) =>
+        h.categoria === cat &&
+        h.competenciaVigencia === compAlvo &&
+        h.status !== "SUSPENSO" &&
+        h.numeroPortaria?.trim()
+    );
+    return achou ? achou.numeroPortaria.trim() : null;
+  };
+
+  // 1. Anuênio na competência atual
   if (
     employee.mesAniversarioAnuenio &&
     employee.anoUltimoAnuenioAplicado !== null &&
@@ -112,13 +228,19 @@ export function avaliarEvolucaoServidorNaCompetencia(
         round2(anuenioPctEfetivo + anosCompletados * config.anuenioIncrementoAnualPct)
       );
       if (novo !== anuenioPctEfetivo) {
+        const compAniv = `${ano}-${String(employee.mesAniversarioAnuenio).padStart(2, "0")}`;
+        const portaria = buscarPortaria("ANUENIO", compAniv);
         alertas.push({
           tipo: "ANUENIO",
           employeeId: employee.id,
           nome: employee.nome,
+          competenciaAlvo: compAniv,
+          portariaRegistrada: portaria,
           descricao:
             mes === employee.mesAniversarioAnuenio
-              ? `Mês de aniversário do Anuênio (${nomeMes(mes)}): referência ajustada automaticamente (+${config.anuenioIncrementoAnualPct}%).`
+              ? `Mês de aniversário do Anuênio (${nomeMes(mes)}): referência ajustada (+${config.anuenioIncrementoAnualPct}%). ${
+                  portaria ? `Portaria: ${portaria}` : "⚠️ Registrar Portaria no Histórico!"
+                }`
               : `Anuênio acumulado de ${nomeMes(employee.mesAniversarioAnuenio)} aplicado automaticamente.`,
           valorAnterior: `${anuenioPctEfetivo.toFixed(2)}%`,
           valorNovo: `${novo.toFixed(2)}%`,
@@ -130,20 +252,64 @@ export function avaliarEvolucaoServidorNaCompetencia(
     employee.mesAniversarioAnuenio === mes &&
     employee.anoUltimoAnuenioAplicado === ano
   ) {
+    const portaria = buscarPortaria("ANUENIO", competencia);
     alertas.push({
       tipo: "ANUENIO",
       employeeId: employee.id,
       nome: employee.nome,
-      descricao: `Aniversariante de Anuênio em ${nomeMes(mes)} (referência atual em ${anuenioPctEfetivo.toFixed(2)}%).`,
+      competenciaAlvo: competencia,
+      portariaRegistrada: portaria,
+      descricao: `Aniversariante de Anuênio em ${nomeMes(mes)} (referência em ${anuenioPctEfetivo.toFixed(2)}%). ${
+        portaria ? `Portaria: ${portaria}` : ""
+      }`,
     });
   }
 
-  // 2. Progressão Funcional (Classes I a XV a cada 2 anos)
+  // 1B. Alerta Antecipado de Portaria para Anuênio (próximos 1..N meses)
+  if (
+    antecedenciaMeses > 0 &&
+    employee.mesAniversarioAnuenio &&
+    anuenioPctEfetivo < config.anuenioTetoPct
+  ) {
+    for (let m = 1; m <= antecedenciaMeses; m++) {
+      const compFutura = somarMesesCompetencia(competencia, m);
+      const fut = parseCompetencia(compFutura);
+      if (
+        fut.mes === employee.mesAniversarioAnuenio &&
+        (employee.anoUltimoAnuenioAplicado ?? 0) < fut.ano
+      ) {
+        const proxPct = Math.min(
+          config.anuenioTetoPct,
+          round2(anuenioPctEfetivo + config.anuenioIncrementoAnualPct)
+        );
+        const portaria = buscarPortaria("ANUENIO", compFutura);
+        alertas.push({
+          tipo: "ALERTA_PORTARIA_PREVIA",
+          employeeId: employee.id,
+          nome: employee.nome,
+          competenciaAlvo: compFutura,
+          portariaRegistrada: portaria,
+          descricao: `⏰ Preparar Portaria de Anuênio p/ ${formatCompetenciaBr(compFutura)} (daqui a ${m} ${
+            m === 1 ? "mês" : "meses"
+          }): subirá de ${anuenioPctEfetivo.toFixed(2)}% para ${proxPct.toFixed(2)}%. ${
+            portaria ? `✅ Já registrada (${portaria})` : "Conferir histórico e providenciar publicação."
+          }`,
+          valorAnterior: `${anuenioPctEfetivo.toFixed(2)}%`,
+          valorNovo: `${proxPct.toFixed(2)}%`,
+        });
+      }
+    }
+  }
+
+  // 2. Progressão Funcional na competência atual (Classes I a XV a cada 2 anos)
   if (
     employee.mesProgressao &&
     employee.anoProximaProgressao !== null &&
     nivelProgressaoEfetivo < 15
   ) {
+    const compProgAlvo = `${employee.anoProximaProgressao}-${String(
+      employee.mesProgressao
+    ).padStart(2, "0")}`;
     const atingiuData =
       ano > employee.anoProximaProgressao ||
       (ano === employee.anoProximaProgressao && mes >= employee.mesProgressao);
@@ -152,15 +318,49 @@ export function avaliarEvolucaoServidorNaCompetencia(
       const novoNivel = Math.min(15, nivelProgressaoEfetivo + 1);
       const atualInfo = niveis.find((n) => n.nivel === nivelProgressaoEfetivo);
       const novoInfo = niveis.find((n) => n.nivel === novoNivel);
+      const portaria = buscarPortaria("PROGRESSAO", compProgAlvo);
       alertas.push({
         tipo: "PROGRESSAO",
         employeeId: employee.id,
         nome: employee.nome,
-        descricao: `Progressão Funcional atingida (${nomeMes(employee.mesProgressao)}/${employee.anoProximaProgressao}): subida automática de classe para revisão do RH.`,
-        valorAnterior: atualInfo ? `${atualInfo.romano} (${atualInfo.percentual}%)` : String(nivelProgressaoEfetivo),
+        competenciaAlvo: compProgAlvo,
+        portariaRegistrada: portaria,
+        descricao: `Progressão Funcional atingida (${nomeMes(employee.mesProgressao)}/${employee.anoProximaProgressao}): subida de classe. ${
+          portaria ? `Portaria: ${portaria}` : "⚠️ Conferir portarias anteriores e publicar nova Portaria!"
+        }`,
+        valorAnterior: atualInfo
+          ? `${atualInfo.romano} (${atualInfo.percentual}%)`
+          : String(nivelProgressaoEfetivo),
         valorNovo: novoInfo ? `${novoInfo.romano} (${novoInfo.percentual}%)` : String(novoNivel),
       });
       nivelProgressaoEfetivo = novoNivel;
+    } else if (antecedenciaMeses > 0) {
+      // 2B. Alerta Antecipado de Portaria para Progressão Funcional
+      const mesesFaltantes = diffCompetenciasMeses(compProgAlvo, competencia);
+      if (mesesFaltantes >= 1 && mesesFaltantes <= antecedenciaMeses) {
+        const novoNivel = Math.min(15, nivelProgressaoEfetivo + 1);
+        const atualInfo = niveis.find((n) => n.nivel === nivelProgressaoEfetivo);
+        const novoInfo = niveis.find((n) => n.nivel === novoNivel);
+        const portaria = buscarPortaria("PROGRESSAO", compProgAlvo);
+        alertas.push({
+          tipo: "ALERTA_PORTARIA_PREVIA",
+          employeeId: employee.id,
+          nome: employee.nome,
+          competenciaAlvo: compProgAlvo,
+          portariaRegistrada: portaria,
+          descricao: `⏰ Preparar Portaria de Progressão Funcional p/ ${formatCompetenciaBr(
+            compProgAlvo
+          )} (daqui a ${mesesFaltantes} ${mesesFaltantes === 1 ? "mês" : "meses"}): ${
+            atualInfo?.romano
+          } → ${novoInfo?.romano} (+${novoInfo?.percentual}%). ${
+            portaria ? `✅ Já registrada (${portaria})` : "Conferir interstício/afastamentos e publicar Portaria."
+          }`,
+          valorAnterior: atualInfo
+            ? `${atualInfo.romano} (${atualInfo.percentual}%)`
+            : String(nivelProgressaoEfetivo),
+          valorNovo: novoInfo ? `${novoInfo.romano} (${novoInfo.percentual}%)` : String(novoNivel),
+        });
+      }
     }
   }
 
@@ -168,13 +368,19 @@ export function avaliarEvolucaoServidorNaCompetencia(
 }
 
 export function calcularHoleriteServidor(
-  employee: Employee,
+  rawEmployee: Employee,
   competencia: string,
   tables: PayrollContextTables,
   lancamento?: Partial<LancamentoMensalServidor>,
   emprestimos: EmprestimoConsignado[] = [],
-  rubricasFixasExtras: RubricaFixaServidor[] = []
+  rubricasFixasExtras: RubricaFixaServidor[] = [],
+  historicoServidor: HistoricoEvolucaoVerba[] = []
 ): ResultadoHolerite {
+  const employee = resolverEmployeeComHistoricoNaCompetencia(
+    rawEmployee,
+    competencia,
+    historicoServidor
+  );
   const { config } = tables;
   const horasPadrao = config.horasMensaisPadrao || 180;
 
@@ -200,7 +406,8 @@ export function calcularHoleriteServidor(
       employee,
       competencia,
       config,
-      tables.niveisProgressao
+      tables.niveisProgressao,
+      historicoServidor
     );
 
   // Localiza Padrão do Servidor e Padrão Base de Capacitação/Formação (Padrão 7)
@@ -392,9 +599,10 @@ export function calcularHoleriteServidor(
     }
   }
 
-  // 7. Auxílio Alimentação (Cód. 258)
+  // 7. Auxílio Alimentação (Cód. 258 — 14% do Padrão 7 conforme Resolução)
   if (employee.recebeAuxilioAlimentacao && !excluidos.has("258")) {
-    const valAlim = round2(config.auxilioAlimentacaoValor * fatorRemuneradoTotal);
+    const valorCheioAlim = obterValorAuxilioAlimentacaoCheio(tables);
+    const valAlim = round2(valorCheioAlim * fatorRemuneradoTotal);
     if (valAlim > 0) {
       linhas.push({
         codigo: "258",

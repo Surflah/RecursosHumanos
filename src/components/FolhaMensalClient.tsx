@@ -328,6 +328,7 @@ export default function FolhaMensalClient() {
         (a) =>
           a.tipo === "ANUENIO" ||
           a.tipo === "PROGRESSAO" ||
+          a.tipo === "ALERTA_PORTARIA_PREVIA" ||
           a.tipo === "PARCELA_FINAL_EMPRESTIMO"
       ),
     [resumo]
@@ -465,18 +466,28 @@ export default function FolhaMensalClient() {
                       </span>
                     )}
                   </div>
-                  {(al.tipo === "ANUENIO" || al.tipo === "PROGRESSAO") &&
-                    al.valorNovo &&
-                    hol &&
-                    meta?.status === "ABERTA" && (
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-sm"
-                        onClick={() => confirmarEvolucaoIndividual(hol)}
-                      >
-                        Confirmar na Ficha
-                      </button>
-                    )}
+                  <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                    <Link
+                      href={`/verbas?emp=${al.employeeId}&cat=${
+                        al.tipo === "PROGRESSAO" ? "PROGRESSAO" : "ANUENIO"
+                      }`}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      📜 Portarias / Histórico
+                    </Link>
+                    {(al.tipo === "ANUENIO" || al.tipo === "PROGRESSAO") &&
+                      al.valorNovo &&
+                      hol &&
+                      meta?.status === "ABERTA" && (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => confirmarEvolucaoIndividual(hol)}
+                        >
+                          Confirmar na Ficha
+                        </button>
+                      )}
+                  </div>
                 </div>
               );
             })}
@@ -671,6 +682,13 @@ export default function FolhaMensalClient() {
                           >
                             Holerite / Editar Mês
                           </button>
+                          <Link
+                            href={`/dossie?emp=${h.employeeId}&competencia=${competencia}`}
+                            className="btn btn-secondary btn-sm"
+                            title="Abrir Raio-X e Conferência IPM"
+                          >
+                            🔍 IPM
+                          </Link>
                           <Link
                             href={`/imprimir?competencia=${competencia}&modo=holerites&emp=${h.employeeId}`}
                             target="_blank"

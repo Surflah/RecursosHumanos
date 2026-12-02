@@ -20,3 +20,12 @@
   2. Cálculo automático de INSS/IPESI/IRRF 2026 acompanhado de campos opcionais por servidor (`outroVinculoBaseInss`, `outroVinculoBaseIrrf`, `irrfComplementarFixo`, `dependentesIrrf`) + override manual pontual no mês.
   3. Ao fechar uma competência (`FECHADA`), grava-se `snapshot_json` histórico imutável para que futuras trocas de nomes em cargos rotativos (Vereadores e Comissionados) não alterem folhas passadas.
 - **Impacto**: Precisão de 100,00% ao centavo com o sistema IPM (`11/2026`) aliada a total autonomia de configuração pelo RH.
+
+## ADR-004 — Histórico de Portarias por Verba, Auxílio Alimentação (14% Padrão 7), Conferência IPM e Simulador 13º
+- **Data**: 2026-12-02
+- **Contexto**: Necessidade de auditar/conferir o sistema IPM da Câmara com histórico detalhado de portarias por verba e servidor, alerta prévio para publicação de portarias, vínculo dinâmico do Auxílio Alimentação a `14%` do Padrão 7 e simulação de 1ª e 2ª parcelas do 13º salário.
+- **Decisão**:
+  1. Vinculado o Auxílio Alimentação (`258`) a `14%` do Padrão 7 por padrão (junto com Capacitação e Formações Acadêmicas, que também incidem sobre o Padrão 7).
+  2. Criada a tabela `historico_evolucoes` com sincronização automática bidirecional no cálculo da folha por `competencia_vigencia`, tela por verba (`/verbas`) e dossiê de conferência lado a lado com IPM (`/dossie`).
+  3. Adicionados alertas prévios configuráveis (`mesesAntecedenciaAlertaPortaria = 2`) e o motor/tela de simulação do 13º Salário (`src/core/thirteenth-engine.ts` e `/decimo-terceiro`).
+- **Impacto**: Rastreabilidade administrativa completa das portarias concedidas e conferência imediata de qualquer divergência com o IPM.

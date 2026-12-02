@@ -4,7 +4,8 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 
 ## 1. Domínio Central e Motor de Cálculo (`src/core/`)
 - [`src/core/types.ts`](../src/core/types.ts): Contratos TypeScript de todos os regimes (`AGENTE_POLITICO`, `ESTATUTARIO`, `COMISSIONADO`, `ESTAGIARIO`), Padrões, Progressão Funcional, Configurações de Verbas, Empréstimos Consignados, Lançamentos Mensais, Holerites e Resumo Geral.
-- [`src/core/payroll-engine.ts`](../src/core/payroll-engine.ts): Motor puro e determinístico de cálculo centesimal da folha (`calcularHoleriteServidor`, `consolidarResumoGeralFolha`, `avaliarEvolucaoServidorNaCompetencia`, `calcularInssProgressivo`).
+- [`src/core/payroll-engine.ts`](../src/core/payroll-engine.ts): Motor puro e determinístico de cálculo centesimal da folha (`calcularHoleriteServidor`, `consolidarResumoGeralFolha`, `avaliarEvolucaoServidorNaCompetencia`, `resolverEmployeeComHistoricoNaCompetencia`, `obterValorAuxilioAlimentacaoCheio`).
+- [`src/core/thirteenth-engine.ts`](../src/core/thirteenth-engine.ts): Motor de cálculo e simulação de 1ª e 2ª parcelas do 13º salário e encargos patronais (Arts. 69–72 LC 44/2014).
 - [`src/core/seed-2026.ts`](../src/core/seed-2026.ts): Tabelas oficiais de 2026 (LC 76/2019 + LC 219/2026, Anexo V Res. 07/2014, Anexo II LC 44/2014, INSS/IRRF 2026) + os 36 vínculos e 32 consignados reais de `11/2026`.
 
 ## 2. Persistência SQLite WAL & Utilitários (`src/services/` e `src/lib/`)
@@ -21,6 +22,8 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/app/api/employees/route.ts`](../src/app/api/employees/route.ts): CRUD de servidores efetivos, comissionados/vereadores rotativos, estagiários, empréstimos consignados e rubricas fixas.
 - [`src/app/api/padroes/route.ts`](../src/app/api/padroes/route.ts): CRUD de padrões de vencimento, percentuais de progressão funcional (I–XV) e simulador/aplicador de RGA %.
 - [`src/app/api/config/route.ts`](../src/app/api/config/route.ts): Configuração individual de cada verba, FGs, Auxílio Saúde, INSS, IPESI, IRRF e auditoria.
+- [`src/app/api/evolucoes/route.ts`](../src/app/api/evolucoes/route.ts): CRUD do histórico de evoluções e portarias por verba e servidor, com recálculo imediato na folha.
+- [`src/app/api/decimo-terceiro/route.ts`](../src/app/api/decimo-terceiro/route.ts): Simulação anual de 1ª e 2ª parcelas do 13º salário.
 
 ## 4. Páginas e Componentes de Interface (`src/app/` e `src/components/`)
 - [`src/app/login/page.tsx`](../src/app/login/page.tsx): Tela institucional de login (`/login`).
@@ -31,6 +34,9 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/app/(protected)/padroes/page.tsx`](../src/app/(protected)/padroes/page.tsx): Página dedicada de Padrões de Vencimento, Matriz de Progressão I–XV e Simulador RGA (`/padroes`).
 - [`src/app/(protected)/configuracoes/page.tsx`](../src/app/(protected)/configuracoes/page.tsx): Parametrização de cada verba/alíquota, usuários e auditoria (`/configuracoes`).
 - [`src/app/(protected)/imprimir/page.tsx`](../src/app/(protected)/imprimir/page.tsx): Impressão A4 limpa / Exportação PDF de Holerites e Resumo Geral (`/imprimir`).
+- [`src/app/(protected)/verbas/page.tsx`](../src/app/(protected)/verbas/page.tsx): Central de Gestão por Verba e Histórico de Portarias (`/verbas`).
+- [`src/app/(protected)/dossie/page.tsx`](../src/app/(protected)/dossie/page.tsx): Raio-X individual do servidor, fórmulas abertas e conferidor lado a lado com IPM (`/dossie`).
+- [`src/app/(protected)/decimo-terceiro/page.tsx`](../src/app/(protected)/decimo-terceiro/page.tsx): Simulador completo do 13º salário — 1ª parcela adiantamento e 2ª parcela fechamento (`/decimo-terceiro`).
 
 ## 5. Scripts e Infraestrutura (`scripts/` e `deploy/`)
 - [`scripts/verify-11-2026.ts`](../scripts/verify-11-2026.ts): Auditoria automatizada que valida os 36 holerites e o Resumo Geral de `11/2026` ao centavo (`npm run verify:folha`).

@@ -94,8 +94,8 @@ Documento consolidado a partir de:
    - Valor vigente em `11/2026`: `1 UPM = R$ 4,747` -> **`1 ata (40 UPM) = R$ 189,88`** (`3 atas = 569,64`, `4 = 759,52`, `6 = 1.139,28`, `7 = 1.329,16`).
    - **Incidência**: **NÃO** incide IPESI, **SIM** incide IRRF!
 7. **Auxílio Alimentação (`258`)**:
-   - Valor integral (`180h`): **`R$ 1.830,58`** para Efetivos e Comissionados (Vereadores e Estagiários não recebem).
-   - Proporcional aos dias/horas trabalhados na admissão/exoneração (`round(1830.58 * horas / 180, 2)` — ex.: `108h = 1.098,35`, `78h = 793,25`, `72h = 732,23`). Na licença saúde remunerada Art. 118 (Michele), mantém integral (`1.830,58`).
+   - Regra da Resolução: **`14,00%` sobre o valor do Padrão 7 (`R$ 13.075,60 × 14% = R$ 1.830,58`)** para Efetivos e Comissionados (Vereadores e Estagiários não recebem). Quando o Padrão 7 é reajustado, o Auxílio Alimentação recalcula automaticamente junto com Capacitação e Formações!
+   - Proporcional aos dias/horas trabalhados na admissão/exoneração (`round(valor_cheio * horas / 180, 2)` — ex.: `108h = 1.098,35`, `78h = 793,25`, `72h = 732,23`). Na licença saúde remunerada Art. 118 (Michele), mantém integral (`1.830,58`).
    - **Incidência**: Verba indenizatória — **ISENTA** de INSS, IPESI e IRRF.
 8. **Auxílio Saúde (`187` — Art. 93 e Anexo II da LC 44/2014)**:
    - Ressarcimento de **50% do plano pessoal contratado**, limitado ao teto da faixa etária do servidor (Anexo II: `0–18: 145,44`; `19–23: 186,16`; `24–28: 231,25`; `29–33: 274,89`; `34–38: 308,34`; `39–43: 354,87`; `44–48: 399,94`; `49–53: 453,73`; `54–58: 568,61`; `59+: 814,36`), proporcional aos dias trabalhados na admissão (`239,96` = `399,94 * 108/180`).

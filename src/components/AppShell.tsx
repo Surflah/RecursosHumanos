@@ -11,9 +11,12 @@ interface AppShellProps {
 
 const NAV_ITEMS = [
   { href: "/", label: "Folha Mensal & Holerites", icon: "📊" },
-  { href: "/servidores", label: "Servidores & Rotativos", icon: "👥" },
+  { href: "/dossie", label: "Conferência IPM & Dossiê", icon: "🔍" },
+  { href: "/verbas", label: "Verbas & Portarias", icon: "📜" },
   { href: "/padroes", label: "Padrões & Progressão", icon: "📈" },
-  { href: "/configuracoes", label: "Configurações de Verbas", icon: "⚙️" },
+  { href: "/servidores", label: "Servidores & Rotativos", icon: "👥" },
+  { href: "/decimo-terceiro", label: "Simulador 13º Salário", icon: "🎄" },
+  { href: "/configuracoes", label: "Configurações Gerais", icon: "⚙️" },
 ];
 
 export default function AppShell({ user, children }: AppShellProps) {

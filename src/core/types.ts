@@ -88,8 +88,13 @@ export interface ConfiguracaoGeralFolha {
   comissaoValorUpm: number;               // 4.747
   comissaoUpmPorAta: number;              // 40 (-> R$ 189,88 / ata)
   comissaoMaxAtasMes: number;             // 7
-  // Auxílio Alimentação (Cód. 258)
-  auxilioAlimentacaoValor: number;        // 1830.58
+  // Auxílio Alimentação (Cód. 258 — Resolução: 14% do Padrão 7)
+  auxilioAlimentacaoModo: "PERCENTUAL_PADRAO" | "VALOR_FIXO"; // default "PERCENTUAL_PADRAO"
+  auxilioAlimentacaoPadraoCodigo: string; // "7"
+  auxilioAlimentacaoPercentual: number;   // 14.00 (% sobre o Padrão 7 = R$ 1.830,58)
+  auxilioAlimentacaoValor: number;        // 1830.58 (usado se modo === "VALOR_FIXO")
+  // Alertas Antecipados para Publicação de Portaria
+  mesesAntecedenciaAlertaPortaria: number;// 2 (avisa 1 a 2 meses antes do aniversário/progressão)
   // Auxílio Saúde Art. 93 (Cód. 187)
   auxilioSaudeRessarcimentoPct: number;   // 50.00
   // Mensalidade Associação (Cód. 120)
@@ -258,12 +263,98 @@ export interface ResultadoHolerite {
 }
 
 export interface AlertaEvolucaoMes {
-  tipo: "ANUENIO" | "PROGRESSAO" | "PARCELA_FINAL_EMPRESTIMO" | "MARGEM_CONSIGNAVEL";
+  tipo:
+    | "ANUENIO"
+    | "PROGRESSAO"
+    | "ALERTA_PORTARIA_PREVIA"
+    | "PARCELA_FINAL_EMPRESTIMO"
+    | "MARGEM_CONSIGNAVEL";
   employeeId: string;
   nome: string;
   descricao: string;
   valorAnterior?: string;
   valorNovo?: string;
+  competenciaAlvo?: string;
+  portariaRegistrada?: string | null;
+}
+
+export type CategoriaEvolucaoVerba =
+  | "ANUENIO"
+  | "PROGRESSAO"
+  | "CAPACITACAO"
+  | "FORMACAO_ENSINO_MEDIO"
+  | "FORMACAO_TECNICO"
+  | "FORMACAO_GRADUACAO"
+  | "FORMACAO_POS"
+  | "FORMACAO_MESTRADO"
+  | "FORMACAO_DOUTORADO"
+  | "FUNCAO_GRATIFICADA"
+  | "COMISSAO_ART88"
+  | "AUXILIO_SAUDE"
+  | "ABONO_PERMANENCIA";
+
+export interface HistoricoEvolucaoVerba {
+  id: string;
+  employeeId: string;
+  categoria: CategoriaEvolucaoVerba;
+  competenciaVigencia: string;  // "YYYY-MM" (mês em que passa a produzir efeito financeiro)
+  dataAto: string;              // "YYYY-MM-DD" (data da portaria/homologação)
+  numeroPortaria: string;       // Ex: "Portaria nº 084/2026"
+  processoOuCurso: string;      // Ex: "Pós-Graduação em Gestão Pública (360h)" ou "Interstício 2024-2026"
+  referenciaAnterior: number;   // Ex: 2 (%) ou 1 (Nível I)
+  referenciaNova: number;       // Ex: 4 (%) ou 2 (Nível II)
+  codigoAuxiliar?: string | null; // Ex: "FG-01", "FG-03" quando categoria === "FUNCAO_GRATIFICADA"
+  status: "VIGENTE" | "HISTORICO" | "AGENDADO" | "SUSPENSO";
+  observacoes: string;
+  updatedAt?: string;
+}
+
+export interface ParametroIndividual13 {
+  employeeId: string;
+  avosoverride?: number | null;       // 0 a 12 (null = automático pela data de admissão)
+  mesesFgNoAno?: number | null;       // 0 a 12 (proporção de FG no ano — Art. 69 §3º)
+  mediaVariaveisMensal?: number;      // Média mensal de verbas variáveis (ex: Art. 88 / HE)
+  adiantamento1aParcelaPago?: number | null; // null = 50% automático; 0 = não adiantou (parcela única)
+  incluirNaSimulacao?: boolean;
+}
+
+export interface LinhaSimulacao13 {
+  employeeId: string;
+  matricula: string;
+  nome: string;
+  cargo: string;
+  regime: RegimeFuncional;
+  dataAdmissao: string;
+  avos: number;                       // 1 a 12
+  remuneracaoBaseDezembro: number;    // Vencimento + Anuênio + Cap + Formações
+  fgProporcional13: number;
+  mediaVariaveis13: number;
+  brutoIntegral13: number;            // Proporcional aos avos
+  valor1aParcelaAdiantamento: number; // 50% (sem descontos)
+  basePrevidencia13: number;
+  descontoPrevidencia13: number;      // IPESI 14% ou INSS progressivo
+  abonoPermanencia13: number;
+  baseIrrf13: number;
+  descontoIrrf13: number;
+  liquido2aParcela: number;
+  liquidoTotal13: number;             // 1ª parcela + 2ª parcela líquida
+  encargoPatronal13: number;
+}
+
+export interface ResumoSimulacao13 {
+  ano: number;
+  linhas: LinhaSimulacao13[];
+  totalFuncionarios: number;
+  totalBruto13: number;
+  total1aParcela: number;
+  totalPrevidenciaServidor13: number;
+  totalIrrf13: number;
+  totalLiquido2aParcela: number;
+  totalLiquidoGeral13: number;
+  totalEncargoPatronalInss13: number;
+  totalEncargoPatronalIpesi13: number;
+  totalEncargosPatronais13: number;
+  custoGlobal13ComEncargos: number;
 }
 
 export interface ResumoRegimeFolha {
