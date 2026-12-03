@@ -608,7 +608,7 @@ function DossieConferenciaContent() {
           </section>
 
           {/* Histórico Unificado de Portarias e Evoluções deste Servidor */}
-          {selectedEmp.regime === "ESTATUTARIO" && (
+          {(selectedEmp.regime === "ESTATUTARIO" || historicoServidor.length > 0) && (
             <section className="card">
               <div
                 style={{
@@ -620,11 +620,12 @@ function DossieConferenciaContent() {
               >
                 <div>
                   <h2 style={{ fontSize: "1.08rem", fontWeight: 800 }}>
-                    Histórico Consolidado de Portarias e Evoluções de {selectedEmp.nome}
+                    Histórico Consolidado de Portarias no SAPL — {selectedEmp.nome}
                   </h2>
                   <p style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                    Todas as concessões de Anuênio, Progressão, Capacitação, Formação e FG deste
-                    servidor
+                    Portarias e Decretos Legislativos de Posse, Nomeação, Anuênio, Progressão,
+                    Capacitação, Titulação e Função Gratificada ({historicoServidor.length}{" "}
+                    registros oficiais)
                   </p>
                 </div>
                 <Link
@@ -639,12 +640,12 @@ function DossieConferenciaContent() {
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Vigência</th>
-                      <th>Verba</th>
-                      <th>Portaria / Ato</th>
-                      <th>Descrição / Curso / Interstício</th>
-                      <th>Evolução</th>
-                      <th>Situação</th>
+                      <th scope="col">Vigência</th>
+                      <th scope="col">Verba / Ato</th>
+                      <th scope="col">Portaria / SAPL</th>
+                      <th scope="col">Descrição / Curso / Interstício</th>
+                      <th scope="col">Evolução</th>
+                      <th scope="col">Situação</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -662,18 +663,53 @@ function DossieConferenciaContent() {
                           </Link>
                         </td>
                         <td>
-                          {h.numeroPortaria ? (
-                            <span className="badge badge-emerald">{h.numeroPortaria}</span>
-                          ) : (
-                            <span className="badge badge-amber">Sem nº portaria</span>
+                          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                            {h.numeroPortaria ? (
+                              <span className="badge badge-emerald">{h.numeroPortaria}</span>
+                            ) : (
+                              <span className="badge badge-amber">Sem nº portaria</span>
+                            )}
+                            {h.urlSapl && (
+                              <a
+                                href={h.urlSapl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Abrir ${h.numeroPortaria || "ato"} no SAPL`}
+                                className="badge badge-slate"
+                                style={{ textDecoration: "none", color: "#1d4ed8", fontWeight: 700 }}
+                              >
+                                SAPL ↗
+                              </a>
+                            )}
+                            {h.urlPdf && (
+                              <a
+                                href={h.urlPdf}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Abrir PDF oficial de ${h.numeroPortaria || "ato"}`}
+                                className="badge badge-slate"
+                                style={{ textDecoration: "none", color: "#047857", fontWeight: 700 }}
+                              >
+                                📄 PDF
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          <div>{h.processoOuCurso}</div>
+                          {h.observacoes && (
+                            <div style={{ fontSize: "0.74rem", color: "#64748b", marginTop: "2px" }}>
+                              {h.observacoes}
+                            </div>
                           )}
                         </td>
-                        <td>{h.processoOuCurso}</td>
                         <td className="mono">
                           {h.categoria === "PROGRESSAO"
                             ? `Nível ${h.referenciaAnterior} → ${h.referenciaNova}`
                             : h.categoria === "FUNCAO_GRATIFICADA"
-                            ? `${h.codigoAuxiliar || "FG"}`
+                            ? `${h.codigoAuxiliar || "Dispensa FG"}`
+                            : h.categoria === "NOMEACAO_POSSE"
+                            ? formatDateBr(h.dataAto)
                             : `${h.referenciaAnterior}% → ${h.referenciaNova}%`}
                         </td>
                         <td>

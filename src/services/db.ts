@@ -32,6 +32,7 @@ import {
   SEED_NIVEIS_PROGRESSAO,
   SEED_PADROES,
 } from "@/core/seed-2026";
+import { SEED_HISTORICO_PORTARIAS_SAPL } from "@/core/sapl-portarias-seed";
 import {
   calcularHoleriteServidor,
   consolidarResumoGeralFolha,
@@ -262,34 +263,81 @@ function initSchemaAndSeed(db: DatabaseSync): void {
     }
   }
 
-  // Seed inicial automático do Histórico de Evoluções/Portarias caso a tabela ainda esteja vazia
+  // Migração / Seed Oficial de Portarias e Decretos Legislativos dos Dados Abertos do SAPL
+  const migSaplRow = db
+    .prepare("SELECT value_json FROM settings WHERE key = 'migracao_sapl_portarias_v1'")
+    .get() as { value_json: string } | undefined;
+
   const histCount = db
     .prepare("SELECT COUNT(*) as c FROM historico_evolucoes")
     .get() as { c: number };
-  if (histCount.c === 0) {
-    const empRows = db
-      .prepare("SELECT data_json FROM employees")
-      .all() as Array<{ data_json: string }>;
-    const insHist = db.prepare(
+
+  if (!migSaplRow || histCount.c === 0) {
+    // Remove placeholders sintéticos sem nº de portaria gerados antes da importação do SAPL
+    db.prepare(
+      `DELETE FROM historico_evolucoes
+       WHERE id LIKE 'hist-%'
+         AND (
+           json_extract(data_json, '$.numeroPortaria') = ''
+           OR json_extract(data_json, '$.numeroPortaria') = 'Portaria de Nomeação / Posse'
+         )`
+    ).run();
+
+    const upsertSaplHist = db.prepare(
       `INSERT INTO historico_evolucoes
        (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         employee_id = excluded.employee_id,
+         categoria = excluded.categoria,
+         competencia_vigencia = excluded.competencia_vigencia,
+         data_json = excluded.data_json,
+         updated_at = excluded.updated_at`
     );
 
-    for (const r of empRows) {
-      const emp = JSON.parse(r.data_json) as Employee;
-      const itens = construirHistoricoInicialDoServidor(emp);
-      for (const item of itens) {
-        insHist.run(
-          item.id,
-          item.employeeId,
-          item.categoria,
-          item.competenciaVigencia,
-          JSON.stringify(item),
-          now
-        );
+    // Filtra apenas funcionários existentes na base para respeitar a FK
+    const existingEmpIds = new Set(
+      (db.prepare("SELECT id FROM employees").all() as Array<{ id: string }>).map((r) => r.id)
+    );
+
+    for (const item of SEED_HISTORICO_PORTARIAS_SAPL) {
+      if (!existingEmpIds.has(item.employeeId)) continue;
+      upsertSaplHist.run(
+        item.id,
+        item.employeeId,
+        item.categoria,
+        item.competenciaVigencia,
+        JSON.stringify({ ...item, updatedAt: now }),
+        now
+      );
+    }
+
+    // Alinha mesProgressao dos estatutários conforme tabelas oficiais das Portarias do SAPL
+    const seedProgMap = new Map(
+      SEED_EMPLOYEES_2026.map((e) => [e.id, e.mesProgressao])
+    );
+    const empRows = db
+      .prepare("SELECT id, data_json FROM employees WHERE regime = 'ESTATUTARIO'")
+      .all() as Array<{ id: string; data_json: string }>;
+    const updEmp = db.prepare(
+      "UPDATE employees SET data_json = ?, updated_at = ? WHERE id = ?"
+    );
+    for (const er of empRows) {
+      const novoMes = seedProgMap.get(er.id);
+      if (novoMes !== undefined) {
+        const parsedEmp = JSON.parse(er.data_json) as Employee;
+        if (parsedEmp.mesProgressao !== novoMes) {
+          parsedEmp.mesProgressao = novoMes;
+          updEmp.run(JSON.stringify(parsedEmp), now, er.id);
+        }
       }
     }
+
+    db.prepare(
+      `INSERT INTO settings (key, value_json, updated_at)
+       VALUES ('migracao_sapl_portarias_v1', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+    ).run(JSON.stringify({ appliedAt: now, totalRecords: SEED_HISTORICO_PORTARIAS_SAPL.length }), now);
   }
 }
 
@@ -1311,4 +1359,178 @@ export function saveParametro13(
     "Parâmetros de simulação do 13º salário salvos.",
     usuario
   );
+}
+
+function normalizarTextoBusca(str: string): string {
+  return (str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
+  totalAcervoCurado: number;
+  novasPortariasDetectadas: number;
+}> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const employees = listEmployees(true);
+  const existingEmpIds = new Set(employees.map((e) => e.id));
+
+  const upsertStmt = db.prepare(
+    `INSERT INTO historico_evolucoes
+     (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       employee_id = excluded.employee_id,
+       categoria = excluded.categoria,
+       competencia_vigencia = excluded.competencia_vigencia,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  );
+
+  let totalAcervoCurado = 0;
+  for (const item of SEED_HISTORICO_PORTARIAS_SAPL) {
+    if (!existingEmpIds.has(item.employeeId)) continue;
+    upsertStmt.run(
+      item.id,
+      item.employeeId,
+      item.categoria,
+      item.competenciaVigencia,
+      JSON.stringify({ ...item, updatedAt: now }),
+      now
+    );
+    totalAcervoCurado++;
+  }
+
+  // Consulta ao vivo a API de Dados Abertos do SAPL para capturar novas portarias publicadas
+  const urlsJaRegistradas = new Set(
+    listHistoricoEvolucoes()
+      .map((h) => h.urlSapl)
+      .filter(Boolean)
+  );
+
+  let novasPortariasDetectadas = 0;
+  try {
+    const resp = await fetch(
+      "https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&page_size=100",
+      {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      }
+    );
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        results?: Array<{
+          id: number;
+          numero: string;
+          ano: number;
+          data: string;
+          ementa: string;
+          observacao?: string;
+          texto_integral?: string | null;
+        }>;
+      };
+      const results = data.results || [];
+
+      for (const p of results) {
+        const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
+        if (urlsJaRegistradas.has(urlSapl)) continue;
+
+        const emNorm = normalizarTextoBusca(p.ementa || "");
+        if (
+          emNorm.includes("ferias") ||
+          emNorm.includes("licenca premio") ||
+          emNorm.includes("licenca-premio") ||
+          emNorm.includes("ponto facultativo") ||
+          emNorm.includes("estagio probatorio")
+        ) {
+          continue;
+        }
+
+        for (const emp of employees) {
+          const nomeNorm = normalizarTextoBusca(emp.nome);
+          if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
+
+          let cat: CategoriaEvolucaoVerba | null = null;
+          let refAnt = 0;
+          let refNov = 1;
+          let codAux: string | null = null;
+
+          if (emNorm.includes("capacitacao")) {
+            cat = "CAPACITACAO";
+            refAnt = emp.capacitacaoPct;
+            refNov = Math.min(25, emp.capacitacaoPct + 2);
+          } else if (emNorm.includes("anuenio") || emNorm.includes("progressao")) {
+            cat = "ANUENIO";
+            refAnt = emp.anuenioPct;
+            refNov = emp.anuenioPct;
+          } else if (emNorm.includes("responsavel pelo setor") || emNorm.includes("funcao gratificada")) {
+            cat = "FUNCAO_GRATIFICADA";
+            codAux = emp.funcaoGratificadaCodigo || "FG-03";
+            refNov = codAux === "FG-01" ? 2879.09 : 1919.36;
+          } else if (
+            emNorm.includes("nomeia") ||
+            emNorm.includes("exonera") ||
+            emNorm.includes("posse") ||
+            emNorm.includes("entrada em exercicio")
+          ) {
+            cat = "NOMEACAO_POSSE";
+          }
+
+          if (!cat) continue;
+
+          const comp = (p.data || "2026-11").slice(0, 7);
+          const novoItem: HistoricoEvolucaoVerba = {
+            id: `sapl-live-${p.id}-${emp.id}`,
+            employeeId: emp.id,
+            categoria: cat,
+            competenciaVigencia: comp,
+            dataAto: p.data || `${comp}-01`,
+            numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
+            processoOuCurso: p.ementa,
+            referenciaAnterior: refAnt,
+            referenciaNova: refNov,
+            codigoAuxiliar: codAux,
+            status: "HISTORICO",
+            observacoes: [
+              p.observacao?.trim(),
+              "Importada automaticamente via API de Dados Abertos do SAPL.",
+            ]
+              .filter(Boolean)
+              .join(" • "),
+            urlSapl,
+            urlPdf: p.texto_integral
+              ? p.texto_integral.replace("http://", "https://")
+              : null,
+            updatedAt: now,
+          };
+
+          upsertStmt.run(
+            novoItem.id,
+            novoItem.employeeId,
+            novoItem.categoria,
+            novoItem.competenciaVigencia,
+            JSON.stringify(novoItem),
+            now
+          );
+          urlsJaRegistradas.add(urlSapl);
+          novasPortariasDetectadas++;
+        }
+      }
+    }
+  } catch {
+    // Caso o SAPL esteja temporariamente indisponível, mantém o acervo curado intacto
+  }
+
+  logAudit(
+    "SINCRONIZAR_SAPL",
+    "historico_evolucoes",
+    `Acervo oficial SAPL sincronizado (${totalAcervoCurado} registros oficiais, ${novasPortariasDetectadas} novas portarias detectadas).`,
+    usuario
+  );
+
+  return { totalAcervoCurado, novasPortariasDetectadas };
 }

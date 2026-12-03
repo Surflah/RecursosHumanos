@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
 - **Última Atualização**: 2026-12-02
-- **Fase Atual**: **Em Produção v1.1 (Online c/ HTTPS)** — Folha Mensal, Conferência IPM por Funcionário (`/dossie`), Central de Verbas & Histórico de Portarias (`/verbas`), Padrões & Progressão (`/padroes`), Simulador de 13º Salário 1ª/2ª Parcela (`/decimo-terceiro`) e Alertas Antecipados de Portaria ativos em produção.
+- **Fase Atual**: **Em Produção v1.2 (Online c/ HTTPS + Acervo SAPL Integrado)** — Folha Mensal, Conferência IPM por Funcionário (`/dossie`), Central de Verbas & Histórico Oficial de Portarias do SAPL (`/verbas` — 354 atos oficiais c/ link direto para SAPL e PDF assinado + botão de sincronização online), Padrões & Progressão (`/padroes`), Simulador de 13º Salário 1ª/2ª Parcela (`/decimo-terceiro`) e Alertas Antecipados de Portaria ativos em produção.
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`

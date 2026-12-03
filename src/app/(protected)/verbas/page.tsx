@@ -25,7 +25,7 @@ interface VerbaMeta {
   codigoRubrica: string;
   titulo: string;
   subtitulo: string;
-  unidade: "%" | "NIVEL" | "FG" | "SIM_NAO";
+  unidade: "%" | "NIVEL" | "FG" | "SIM_NAO" | "ATO";
   padrao7Vinculado?: boolean;
 }
 
@@ -114,6 +114,13 @@ const VERBAS_CATALOGO: VerbaMeta[] = [
     subtitulo: "Reembolso integral da contribuição previdenciária IPESI mediante Portaria",
     unidade: "SIM_NAO",
   },
+  {
+    categoria: "NOMEACAO_POSSE",
+    codigoRubrica: "1/2/150",
+    titulo: "Posse, Exercício & Nomeações",
+    subtitulo: "Portarias e Decretos Legislativos de Posse, Exercício, Nomeação e Exoneração no SAPL",
+    unidade: "ATO",
+  },
 ];
 
 function VerbasPortariasContent() {
@@ -136,6 +143,7 @@ function VerbasPortariasContent() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncingSapl, setSyncingSapl] = useState(false);
   const [msg, setMsg] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
 
   const modalRef = useRef<HTMLDialogElement>(null);
@@ -198,8 +206,11 @@ function VerbasPortariasContent() {
   );
 
   const servidoresEfetivos = useMemo(
-    () => employees.filter((e) => e.regime === "ESTATUTARIO" && e.ativo),
-    [employees]
+    () =>
+      categoriaAtiva === "NOMEACAO_POSSE"
+        ? employees.filter((e) => e.ativo)
+        : employees.filter((e) => e.regime === "ESTATUTARIO" && e.ativo),
+    [employees, categoriaAtiva]
   );
 
   const selectedEmp = useMemo(
@@ -213,12 +224,19 @@ function VerbasPortariasContent() {
         .filter(
           (h) => h.employeeId === selectedEmpId && h.categoria === categoriaAtiva
         )
-        .sort((a, b) => b.competenciaVigencia.localeCompare(a.competenciaVigencia)),
+        .sort((a, b) => {
+          if (b.competenciaVigencia !== a.competenciaVigencia) {
+            return b.competenciaVigencia.localeCompare(a.competenciaVigencia);
+          }
+          return (b.dataAto || "").localeCompare(a.dataAto || "");
+        }),
     [historico, selectedEmpId, categoriaAtiva]
   );
 
   function obterReferenciaAtualServidor(emp: Employee, cat: CategoriaEvolucaoVerba): string {
     switch (cat) {
+      case "NOMEACAO_POSSE":
+        return `Admissão ${formatDateBr(emp.dataAdmissao)}`;
       case "ANUENIO":
         return `${emp.anuenioPct.toFixed(2)}%`;
       case "PROGRESSAO": {
@@ -266,6 +284,7 @@ function VerbasPortariasContent() {
       FORMACAO_ENSINO_MEDIO: ["121"],
       FUNCAO_GRATIFICADA: ["63", "62", "1106"],
       ABONO_PERMANENCIA: ["1235"],
+      NOMEACAO_POSSE: ["1", "2", "150", "979"],
     };
     const cods = mapCod[cat] || [];
     return round2(
@@ -327,6 +346,10 @@ function VerbasPortariasContent() {
       refAnt = emp.abonoPermanencia ? 14 : 0;
       refNova = 14;
       sugestaoDetalhe = "Concessão de Abono de Permanência";
+    } else if (categoriaAtiva === "NOMEACAO_POSSE") {
+      refAnt = 0;
+      refNova = 1;
+      sugestaoDetalhe = `Nomeação / Posse no cargo de ${emp.cargo}`;
     }
 
     setSelectedEmpId(emp.id);
@@ -343,6 +366,8 @@ function VerbasPortariasContent() {
       codigoAuxiliar: codAux,
       status: "VIGENTE",
       observacoes: "",
+      urlSapl: "",
+      urlPdf: "",
     });
     modalRef.current?.showModal();
   }
@@ -420,19 +445,56 @@ function VerbasPortariasContent() {
     }
   }
 
+  async function sincronizarComSapl() {
+    setSyncingSapl(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/evolucoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          acao: "sincronizar_sapl",
+          competencia: competenciaBase,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setHistorico(data.historico || []);
+        setEmployees(data.employees || []);
+        setHolerites(data.holeritesAtuais || []);
+        setMsg({
+          tipo: "ok",
+          texto: `Dados abertos do SAPL sincronizados com sucesso! (${data.syncInfo?.totalAcervoCurado ?? 0} registros históricos oficiais validados e ${data.syncInfo?.novasPortariasDetectadas ?? 0} novas portarias importadas).`,
+        });
+      } else {
+        setMsg({ tipo: "erro", texto: data.error || "Erro ao consultar o SAPL." });
+      }
+    } finally {
+      setSyncingSapl(false);
+    }
+  }
+
   return (
     <div>
       <header className="page-header">
         <div>
           <h1 className="page-title">Gestão por Verba &amp; Histórico de Portarias</h1>
           <p className="page-subtitle">
-            Controle individual da evolução de cada verba por servidor, registro de Portarias e
-            efeito imediato no cálculo da folha (Base Padrão 7 atual:{" "}
+            Controle individual da evolução de cada verba por servidor, integrado aos Dados Abertos do{" "}
+            <strong>SAPL da Câmara de Itapoá</strong> (Base Padrão 7:{" "}
             <strong className="mono">{formatCurrency(valorPadrao7)}</strong>)
           </p>
         </div>
 
         <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-emerald"
+            disabled={syncingSapl}
+            onClick={sincronizarComSapl}
+          >
+            {syncingSapl ? "🔄 Consultando SAPL..." : "🔄 Sincronizar Portarias SAPL"}
+          </button>
           <label htmlFor="comp-verba-ref" style={{ fontSize: "0.82rem", fontWeight: 700 }}>
             Conferir impacto na competência:
           </label>
@@ -787,6 +849,30 @@ function VerbasPortariasContent() {
                               ⚠️ Portaria não informada
                             </span>
                           )}
+                          {item.urlSapl && (
+                            <a
+                              href={item.urlSapl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Abrir ${item.numeroPortaria || "ato"} no SAPL`}
+                              className="badge badge-slate"
+                              style={{ textDecoration: "none", fontWeight: 700, color: "#1d4ed8" }}
+                            >
+                              SAPL ↗
+                            </a>
+                          )}
+                          {item.urlPdf && (
+                            <a
+                              href={item.urlPdf}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={`Abrir PDF oficial de ${item.numeroPortaria || "ato"}`}
+                              className="badge badge-slate"
+                              style={{ textDecoration: "none", fontWeight: 700, color: "#047857" }}
+                            >
+                              📄 PDF Oficial
+                            </a>
+                          )}
                           <span className="badge badge-slate">{item.status}</span>
                         </div>
 
@@ -829,9 +915,11 @@ function VerbasPortariasContent() {
                                 nivNov?.romano || item.referenciaNova
                               } (+${nivNov?.percentual ?? 0}%)`
                             : verbaInfo.unidade === "FG"
-                            ? `${item.codigoAuxiliar || "FG"} (${formatCurrency(
+                            ? `${item.codigoAuxiliar || "Dispensa FG"} (${formatCurrency(
                                 item.referenciaNova
                               )})`
+                            : verbaInfo.unidade === "ATO"
+                            ? "Ato Funcional Oficial"
                             : `${item.referenciaAnterior}% → ${item.referenciaNova}%`}
                         </span>
                         <span>
@@ -1071,9 +1159,35 @@ function VerbasPortariasContent() {
                 </>
               )}
 
+              <div className="field">
+                <label htmlFor="h-sapl">Link da Norma no SAPL (Opcional)</label>
+                <input
+                  id="h-sapl"
+                  type="url"
+                  placeholder="https://sapl.itapoa.sc.leg.br/norma/..."
+                  value={formHist.urlSapl || ""}
+                  onChange={(e) =>
+                    setFormHist({ ...formHist, urlSapl: e.target.value })
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="h-pdf">Link do PDF Assinado no SAPL (Opcional)</label>
+                <input
+                  id="h-pdf"
+                  type="url"
+                  placeholder="https://sapl.itapoa.sc.leg.br/media/..."
+                  value={formHist.urlPdf || ""}
+                  onChange={(e) =>
+                    setFormHist({ ...formHist, urlPdf: e.target.value })
+                  }
+                />
+              </div>
+
               <div className="field" style={{ gridColumn: "span 2" }}>
                 <label htmlFor="h-obs">
-                  Observações (Certidões, Contagem de Interstício, Eventuais Licenças Art. 30)
+                  Observações (DOM/SC, Certidões, Contagem de Interstício, Licenças Art. 30)
                 </label>
                 <textarea
                   id="h-obs"

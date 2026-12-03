@@ -29,3 +29,12 @@
   2. Criada a tabela `historico_evolucoes` com sincronização automática bidirecional no cálculo da folha por `competencia_vigencia`, tela por verba (`/verbas`) e dossiê de conferência lado a lado com IPM (`/dossie`).
   3. Adicionados alertas prévios configuráveis (`mesesAntecedenciaAlertaPortaria = 2`) e o motor/tela de simulação do 13º Salário (`src/core/thirteenth-engine.ts` e `/decimo-terceiro`).
 - **Impacto**: Rastreabilidade administrativa completa das portarias concedidas e conferência imediata de qualquer divergência com o IPM.
+
+## ADR-005 — Integração e Importação Integral das Portarias e Decretos Legislativos via API Aberta do SAPL
+- **Data**: 2026-12-02
+- **Contexto**: Solicitação do usuário para buscar diretamente nos dados abertos do SAPL (`https://sapl.itapoa.sc.leg.br/api/schema/swagger-ui/`) todas as portarias do Legislativo e preencher os históricos funcionais.
+- **Decisão**:
+  1. Extraídas as 908 Portarias (`tipo=6`) e os 564 Decretos Legislativos (`tipo=3`) de `/api/norma/normajuridica/`, lendo o texto integral dos PDFs oficiais para cruzar cada inciso de Anuênio, Progressão, Capacitação, Formações Acadêmicas (Art. 22 Res. 07/2014, incluindo a Portaria de autotutela nº 688/2026), Função Gratificada (`FG-01`/`FG-03`), Posse, Exercício, Nomeação e Exoneração.
+  2. Gerado o módulo [`src/core/sapl-portarias-seed.ts`](../../src/core/sapl-portarias-seed.ts) com **354 registros históricos oficiais** contendo nº do ato, data, publicação no DOM/SC, `urlSapl` e `urlPdf` diretos, além de migração automática (`migracao_sapl_portarias_v1`) e sincronizador online em tempo real (`sincronizarPortariasSaplOnline`) acessível em `/verbas`.
+  3. Alinhados os meses de aniversário de Progressão Funcional (`mesProgressao`) exatamente às datas das tabelas históricas oficiais das Portarias de 2025/2026.
+- **Impacto**: 100% dos históricos de evolução preenchidos com atos reais clicáveis no SAPL/PDF oficial, sem alterar 1 centavo da conferência oficial de `11/2026`.

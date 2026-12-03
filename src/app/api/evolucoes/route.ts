@@ -7,6 +7,7 @@ import {
   listCompetencias,
   listEmployees,
   listHistoricoEvolucoes,
+  sincronizarPortariasSaplOnline,
   upsertHistoricoEvolucao,
 } from "@/services/db";
 import { CategoriaEvolucaoVerba, HistoricoEvolucaoVerba } from "@/core/types";
@@ -38,8 +39,22 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
 
   const body = await req.json();
-  const item = body.item as HistoricoEvolucaoVerba;
   const competencia = String(body.competencia || "2026-11");
+
+  if (body.acao === "sincronizar_sapl") {
+    const syncInfo = await sincronizarPortariasSaplOnline(session.username);
+    const folha = calcularFolhaDaCompetencia(competencia);
+    return NextResponse.json({
+      ok: true,
+      syncInfo,
+      historico: listHistoricoEvolucoes(),
+      employees: listEmployees(true),
+      holeritesAtuais: folha.holerites,
+      resumoAtual: folha.resumo,
+    });
+  }
+
+  const item = body.item as HistoricoEvolucaoVerba;
 
   if (!item || !item.employeeId || !item.categoria || !item.competenciaVigencia) {
     return NextResponse.json(

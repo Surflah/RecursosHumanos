@@ -304,8 +304,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "3 - Departamento Administrativo - Câmara de Vereadores",
     dataAdmissao: "2008-08-12",
     padraoCodigo: "2",
-    nivelProgressao: 9, // IX (38.31%)
-    mesProgressao: 9,
+    nivelProgressao: 9, // IX (38.31% — Portaria 621/2025 e 722/2026)
+    mesProgressao: 8,
     anoProximaProgressao: 2027,
     anuenioPct: 35,
     mesAniversarioAnuenio: 8,
@@ -421,8 +421,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "3 - Departamento Administrativo - Câmara de Vereadores",
     dataAdmissao: "2025-05-23",
     padraoCodigo: "2",
-    nivelProgressao: 1, // I (0%)
-    mesProgressao: 6,
+    nivelProgressao: 1, // I (0% — Portaria 704/2026)
+    mesProgressao: 5,
     anoProximaProgressao: 2028,
     anuenioPct: 2,
     mesAniversarioAnuenio: 5,
@@ -443,8 +443,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "4 - Departamento Legislativo - Câmara de Vereadores",
     dataAdmissao: "2008-11-10",
     padraoCodigo: "2",
-    nivelProgressao: 9, // IX (38.31%)
-    mesProgressao: 12,
+    nivelProgressao: 9, // IX (38.31% — Portaria 639/2025 e 743/2026)
+    mesProgressao: 11,
     anoProximaProgressao: 2027,
     anuenioPct: 35,
     mesAniversarioAnuenio: 11,
@@ -472,8 +472,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "2 - Controladoria Interna - Câmara de Vereadores",
     dataAdmissao: "2024-02-01",
     padraoCodigo: "8",
-    nivelProgressao: 1, // I (0%)
-    mesProgressao: 3,
+    nivelProgressao: 1, // I (0% — Portaria 652/2026)
+    mesProgressao: 2,
     anoProximaProgressao: 2027,
     anuenioPct: 4,
     mesAniversarioAnuenio: 2,
@@ -495,8 +495,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "3 - Departamento Administrativo - Câmara de Vereadores",
     dataAdmissao: "2008-11-03",
     padraoCodigo: "4",
-    nivelProgressao: 9, // IX (38.31%)
-    mesProgressao: 12,
+    nivelProgressao: 9, // IX (38.31% — Portaria 638/2025 e 742/2026)
+    mesProgressao: 11,
     anoProximaProgressao: 2027,
     anuenioPct: 35,
     mesAniversarioAnuenio: 11,
@@ -575,8 +575,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "3 - Departamento Administrativo - Câmara de Vereadores",
     dataAdmissao: "2020-03-09",
     padraoCodigo: "2",
-    nivelProgressao: 3, // III (8.44%)
-    mesProgressao: 4,
+    nivelProgressao: 3, // III (8.44% — Portaria 571/2025 e 679/2026)
+    mesProgressao: 3,
     anoProximaProgressao: 2027,
     anuenioPct: 12,
     mesAniversarioAnuenio: 3,
@@ -606,8 +606,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "6 - Revisão Textual - Câmara de Vereadores",
     dataAdmissao: "2020-06-09",
     padraoCodigo: "8",
-    nivelProgressao: 3, // III (8.44%)
-    mesProgressao: 7,
+    nivelProgressao: 3, // III (8.44% — Portaria 599/2025 e 710/2026)
+    mesProgressao: 6,
     anoProximaProgressao: 2027,
     anuenioPct: 12,
     mesAniversarioAnuenio: 6,
@@ -640,8 +640,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "5 - Departamento Jurídico - Câmara de Vereadores",
     dataAdmissao: "2020-01-08",
     padraoCodigo: "8",
-    nivelProgressao: 3, // III (8.44%)
-    mesProgressao: 2,
+    nivelProgressao: 3, // III (8.44% — Portaria 574/2025 e 647/2026)
+    mesProgressao: 1,
     anoProximaProgressao: 2027,
     anuenioPct: 12,
     mesAniversarioAnuenio: 1,
@@ -678,8 +678,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "8 - Copa - Câmara de Vereadores",
     dataAdmissao: "2010-03-19",
     padraoCodigo: "1",
-    nivelProgressao: 8, // VIII (32.82%)
-    mesProgressao: 4,
+    nivelProgressao: 8, // VIII (32.82% — Portaria 573/2025 e 687/2026)
+    mesProgressao: 3,
     anoProximaProgressao: 2027,
     anuenioPct: 32,
     mesAniversarioAnuenio: 3,
@@ -714,8 +714,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "3 - Departamento Administrativo - Câmara de Vereadores",
     dataAdmissao: "2025-08-13",
     padraoCodigo: "2",
-    nivelProgressao: 1, // I (0%)
-    mesProgressao: 9,
+    nivelProgressao: 1, // I (0% — Portaria 724/2026)
+    mesProgressao: 8,
     anoProximaProgressao: 2028,
     anuenioPct: 2,
     mesAniversarioAnuenio: 8,
@@ -809,8 +809,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     dataAdmissao: "2012-06-25",
     padraoCodigo: "3",
     cargaHorariaSemanal: 30, // 30h / 10h ref = 3x Padrão 3!
-    nivelProgressao: 7, // VII (27.54%)
-    mesProgressao: 7,
+    nivelProgressao: 7, // VII (27.54% — Portaria 600/2025 e 711/2026)
+    mesProgressao: 6,
     anoProximaProgressao: 2027,
     anuenioPct: 35,
     mesAniversarioAnuenio: 6,
@@ -845,8 +845,8 @@ export const SEED_EMPLOYEES_2026: Employee[] = [
     gabineteOuSetor: "4 - Departamento Legislativo - Câmara de Vereadores",
     dataAdmissao: "2008-08-26",
     padraoCodigo: "4",
-    nivelProgressao: 9, // IX (38.31%)
-    mesProgressao: 9,
+    nivelProgressao: 9, // IX (38.31% — Portaria 622/2025 e 723/2026)
+    mesProgressao: 8,
     anoProximaProgressao: 2027,
     anuenioPct: 35,
     mesAniversarioAnuenio: 8,

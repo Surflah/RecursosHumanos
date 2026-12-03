@@ -279,6 +279,7 @@ export interface AlertaEvolucaoMes {
 }
 
 export type CategoriaEvolucaoVerba =
+  | "NOMEACAO_POSSE"
   | "ANUENIO"
   | "PROGRESSAO"
   | "CAPACITACAO"
@@ -299,13 +300,15 @@ export interface HistoricoEvolucaoVerba {
   categoria: CategoriaEvolucaoVerba;
   competenciaVigencia: string;  // "YYYY-MM" (mês em que passa a produzir efeito financeiro)
   dataAto: string;              // "YYYY-MM-DD" (data da portaria/homologação)
-  numeroPortaria: string;       // Ex: "Portaria nº 084/2026"
+  numeroPortaria: string;       // Ex: "Portaria nº 722/2026"
   processoOuCurso: string;      // Ex: "Pós-Graduação em Gestão Pública (360h)" ou "Interstício 2024-2026"
   referenciaAnterior: number;   // Ex: 2 (%) ou 1 (Nível I)
   referenciaNova: number;       // Ex: 4 (%) ou 2 (Nível II)
   codigoAuxiliar?: string | null; // Ex: "FG-01", "FG-03" quando categoria === "FUNCAO_GRATIFICADA"
   status: "VIGENTE" | "HISTORICO" | "AGENDADO" | "SUSPENSO";
   observacoes: string;
+  urlSapl?: string | null;      // Link direto da norma jurídica no SAPL
+  urlPdf?: string | null;       // Link direto do PDF assinado no SAPL
   updatedAt?: string;
 }
 

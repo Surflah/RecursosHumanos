@@ -106,14 +106,21 @@ export function resolverEmployeeComHistoricoNaCompetencia(
   if (anu) {
     clone.anuenioPct = anu.referenciaNova;
     const [anoVig] = anu.competenciaVigencia.split("-").map(Number);
-    if (anoVig && (!clone.anoUltimoAnuenioAplicado || anoVig >= clone.anoUltimoAnuenioAplicado)) {
+    if (anoVig) {
       clone.anoUltimoAnuenioAplicado = Math.min(anoComp, anoVig);
     }
   }
 
   const prog = ultimoPorCat.get("PROGRESSAO");
   if (prog) {
-    clone.nivelProgressao = Math.max(1, Math.min(15, Math.round(prog.referenciaNova)));
+    const niv = Math.max(1, Math.min(15, Math.round(prog.referenciaNova)));
+    clone.nivelProgressao = niv;
+    const [anoProgVig] = prog.competenciaVigencia.split("-").map(Number);
+    if (niv >= 15) {
+      clone.anoProximaProgressao = null;
+    } else if (niv >= 2 && anoProgVig) {
+      clone.anoProximaProgressao = anoProgVig + 2;
+    }
   }
 
   const cap = ultimoPorCat.get("CAPACITACAO");

@@ -7,6 +7,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/core/payroll-engine.ts`](../src/core/payroll-engine.ts): Motor puro e determinístico de cálculo centesimal da folha (`calcularHoleriteServidor`, `consolidarResumoGeralFolha`, `avaliarEvolucaoServidorNaCompetencia`, `resolverEmployeeComHistoricoNaCompetencia`, `obterValorAuxilioAlimentacaoCheio`).
 - [`src/core/thirteenth-engine.ts`](../src/core/thirteenth-engine.ts): Motor de cálculo e simulação de 1ª e 2ª parcelas do 13º salário e encargos patronais (Arts. 69–72 LC 44/2014).
 - [`src/core/seed-2026.ts`](../src/core/seed-2026.ts): Tabelas oficiais de 2026 (LC 76/2019 + LC 219/2026, Anexo V Res. 07/2014, Anexo II LC 44/2014, INSS/IRRF 2026) + os 36 vínculos e 32 consignados reais de `11/2026`.
+- [`src/core/sapl-portarias-seed.ts`](../src/core/sapl-portarias-seed.ts): Acervo curado de 354 Portarias e Decretos Legislativos oficiais extraídos dos dados abertos do SAPL (`https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/`) com links diretos para a norma e o PDF assinado.
 
 ## 2. Persistência SQLite WAL & Utilitários (`src/services/` e `src/lib/`)
 - [`src/services/db.ts`](../src/services/db.ts): Banco SQLite nativo (`node:sqlite` WAL) em `data/rh-folha.db` com tabelas `users`, `settings`, `padroes_vencimento`, `employees`, `emprestimos`, `rubricas_fixas`, `competencias`, `lancamentos_mensais` e `audit_logs`.
