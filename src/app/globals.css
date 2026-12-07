@@ -354,6 +354,7 @@ html, body {
 }
 
 .tab-btn {
+  position: relative;
   border: none;
   background: transparent;
   padding: 8px 14px;
@@ -366,10 +367,19 @@ html, body {
   transition: all 0.14s ease;
 }
 
-.tab-btn.active {
+.tab-btn.active,
+.tab-btn[aria-selected="true"] {
   background: #ffffff;
   color: var(--brand-700);
   box-shadow: var(--shadow-sm);
+}
+
+.tab-btn[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 10px 2px;
+  border-block-end: 2.5px solid var(--brand-600);
+  border-radius: 2px;
 }
 
 /* Forms & :user-invalid (Modern Web Guidance) */

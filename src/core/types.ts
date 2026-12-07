@@ -402,3 +402,95 @@ export interface ResumoGeralFolha {
   totalGeralLiquidoComEncargos: number;
   alertasCompetencia: AlertaEvolucaoMes[];
 }
+
+export type TipoControleFeriasLicenca = "FERIAS" | "LICENCA_PREMIO";
+
+export type StatusPeriodoFeriasLicenca =
+  | "EM_AQUISICAO"
+  | "DISPONIVEL"
+  | "PARCIAL"
+  | "QUITADO"
+  | "VENCENDO"
+  | "CRITICO_DOBRA";
+
+export interface PeriodoControleFeriasLicenca {
+  id: string;
+  employeeId: string;
+  tipo: TipoControleFeriasLicenca;
+  inicioAquisitivo: string;          // "YYYY-MM-DD"
+  fimAquisitivo: string;             // "YYYY-MM-DD"
+  inicioConcessivo: string;          // "YYYY-MM-DD"
+  fimConcessivoIdeal: string | null; // "YYYY-MM-DD" (+12m p/ Férias; null p/ Licença-Prêmio)
+  dataLimiteLegal: string | null;    // "YYYY-MM-DD" (+24m limite máx anti-dobra Art. 61/67 p/ Férias)
+  textoLimiteLegal: string;          // Regra legal do limite (Arts. 61/67 ou Art. 108 LC 44/2014)
+  dataLimiteAnotadaRh?: string | null; // Data limite anotada/combinada pelo RH ("YYYY-MM-DD")
+  anotacaoLimite?: string;           // Observação/anotação do RH sobre limite ou programação
+  diasDireito: number;               // 30 (Férias ou LP pré-2014 Art. 106 §1º) ou 90 (LP quinquênio Art. 106)
+  diasGozados: number;
+  diasConvertidosPecunia: number;
+  diasSaldo: number;
+  status: StatusPeriodoFeriasLicenca;
+  observacoes?: string;
+  updatedAt?: string;
+}
+
+export interface RegistroPortariaFeriasLicenca {
+  id: string;
+  employeeId: string;
+  periodoId?: string | null;
+  tipo: TipoControleFeriasLicenca;
+  numeroPortaria: string;            // Ex: "Portaria nº 736/2026"
+  dataAto: string;                   // "YYYY-MM-DD"
+  inicioAquisitivo: string;          // "YYYY-MM-DD"
+  fimAquisitivo: string;             // "YYYY-MM-DD"
+  inicioGozo: string;                // "YYYY-MM-DD"
+  fimGozo: string;                   // "YYYY-MM-DD"
+  diasGozo: number;                  // Dias de afastamento efetivo
+  diasPecunia: number;               // Dias convertidos em pecúnia (até 10d Férias / 30d LP)
+  saldoRemanescenteAposAto?: number | null;
+  antecipacao13?: boolean;
+  vinculoAnterior?: boolean;
+  status: "VIGENTE" | "RETIFICADA" | "HISTORICO";
+  processoOuResumo: string;
+  observacoes: string;
+  urlSapl?: string | null;
+  urlPdf?: string | null;
+  updatedAt?: string;
+}
+
+export interface AlertaFeriasLicenca {
+  id: string;
+  employeeId: string;
+  matricula: string;
+  nome: string;
+  cargo: string;
+  regime: RegimeFuncional;
+  periodoId: string;
+  tipo: TipoControleFeriasLicenca;
+  severidade: "CRITICO" | "ATENCAO" | "PLANEJAMENTO";
+  titulo: string;
+  descricao: string;
+  diasSaldo: number;
+  inicioAquisitivo: string;
+  fimAquisitivo: string;
+  fimConcessivoIdeal?: string | null;
+  dataLimiteLegal?: string | null;
+  dataLimiteAnotadaRh?: string | null;
+  anotacaoLimite?: string;
+}
+
+export interface SimulacaoFinanceiraFeriasLicenca {
+  employeeId: string;
+  matricula: string;
+  nome: string;
+  cargo: string;
+  regime: RegimeFuncional;
+  remuneracaoBaseMensal: number;
+  diasFeriasGozo: number;
+  diasFeriasAbonoPecuniario: number;
+  valorAdicionalMeioFerias: number;
+  valorAbonoPecuniarioFerias: number;
+  totalExtraBrutoFerias: number;
+  diasLicencaPremioPecunia: number;
+  valorIndenizacaoLicencaPremio: number;
+}

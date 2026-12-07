@@ -77,8 +77,14 @@ export function simularDecimoTerceiro(
   let totalEncargoPatronalIpesi13 = 0;
 
   for (const rawEmp of employees) {
-    // Estagiários não recebem 13º salário
-    if (!rawEmp.ativo || rawEmp.regime === "ESTAGIARIO") continue;
+    // Agentes Políticos (Vereadores) e Estagiários não recebem 13º salário na Câmara
+    if (
+      !rawEmp.ativo ||
+      rawEmp.regime === "ESTAGIARIO" ||
+      rawEmp.regime === "AGENTE_POLITICO"
+    ) {
+      continue;
+    }
 
     const param = parametrosMap[rawEmp.id];
     if (param?.incluirNaSimulacao === false) continue;

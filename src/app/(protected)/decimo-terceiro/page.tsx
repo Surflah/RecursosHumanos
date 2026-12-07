@@ -149,7 +149,8 @@ export default function DecimoTerceiroPage() {
           <h1 className="page-title">Simulador de 13º Salário • Exercício {ano}</h1>
           <p className="page-subtitle">
             Cálculo de Adiantamento (1ª Parcela — 50% s/ descontos) e Fechamento Anual (2ª Parcela
-            c/ INSS/IPESI e IRRF exclusivo) conforme Arts. 69 a 72 da LC nº 44/2014
+            c/ INSS/IPESI e IRRF exclusivo) para Servidores Efetivos e Comissionados (Arts. 69 a 72
+            da LC nº 44/2014 — Vereadores e Estagiários não percebem 13º salário)
           </p>
         </div>
 
@@ -291,10 +292,9 @@ export default function DecimoTerceiroPage() {
           <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
             {(
               [
-                { v: "TODOS", l: "Todos" },
+                { v: "TODOS", l: "Todos (Efetivos + Comissionados)" },
                 { v: "ESTATUTARIO", l: "Estatutários (Efetivos)" },
                 { v: "COMISSIONADO", l: "Comissionados" },
-                { v: "AGENTE_POLITICO", l: "Vereadores" },
               ] as const
             ).map((f) => (
               <button

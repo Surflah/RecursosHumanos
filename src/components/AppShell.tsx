@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Folha Mensal & Holerites", icon: "📊" },
   { href: "/dossie", label: "Conferência IPM & Dossiê", icon: "🔍" },
   { href: "/verbas", label: "Verbas & Portarias", icon: "📜" },
+  { href: "/ferias-licencas", label: "Férias & Licença-Prêmio", icon: "🏖️" },
   { href: "/padroes", label: "Padrões & Progressão", icon: "📈" },
   { href: "/servidores", label: "Servidores & Rotativos", icon: "👥" },
   { href: "/decimo-terceiro", label: "Simulador 13º Salário", icon: "🎄" },

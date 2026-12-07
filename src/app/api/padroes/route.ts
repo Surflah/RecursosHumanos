@@ -44,12 +44,13 @@ export async function POST(req: NextRequest) {
   }
 
   if (acao === "salvar_niveis_progressao") {
-    const niveis = body.niveisProgressao as NivelProgressao[];
-    if (!Array.isArray(niveis) || niveis.length === 0) {
-      return NextResponse.json({ error: "Tabela de progressão inválida." }, { status: 400 });
-    }
-    saveSettingJson("niveis_progressao", niveis, session.username);
-    return NextResponse.json({ ok: true, niveisProgressao: niveis });
+    return NextResponse.json(
+      {
+        error:
+          "Os percentuais acumulados de progressão funcional (Classes I/B a XV/P) são fixados pelo Art. 2º da Lei Complementar nº 76/2019 e não permitem edição.",
+      },
+      { status: 403 }
+    );
   }
 
   if (acao === "aplicar_reajuste_rga") {

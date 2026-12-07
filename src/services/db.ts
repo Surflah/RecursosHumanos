@@ -16,9 +16,12 @@ import {
   NivelProgressao,
   PadraoVencimento,
   ParametroIndividual13,
+  PeriodoControleFeriasLicenca,
+  RegistroPortariaFeriasLicenca,
   ResultadoHolerite,
   ResumoGeralFolha,
   RubricaFixaServidor,
+  TipoControleFeriasLicenca,
 } from "@/core/types";
 import {
   DEFAULT_CONFIG_FOLHA,
@@ -33,6 +36,16 @@ import {
   SEED_PADROES,
 } from "@/core/seed-2026";
 import { SEED_HISTORICO_PORTARIAS_SAPL } from "@/core/sapl-portarias-seed";
+import {
+  SEED_PERIODOS_FERIAS_LICENCAS,
+  SEED_PORTARIAS_FERIAS_LICENCAS,
+} from "@/core/ferias-licencas-seed";
+import {
+  calcularDatasLegaisFerias,
+  calcularDatasLegaisLicencaPremio,
+  gerarAlertasFeriasLicencas,
+  reconciliarPeriodoComPortarias,
+} from "@/core/ferias-engine";
 import {
   calcularHoleriteServidor,
   consolidarResumoGeralFolha,
@@ -155,6 +168,27 @@ function initSchemaAndSeed(db: DatabaseSync): void {
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       PRIMARY KEY (ano, employee_id),
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS periodos_ferias_licencas (
+      id TEXT PRIMARY KEY,
+      employee_id TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      inicio_aquisitivo TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS historico_ferias_licencas (
+      id TEXT PRIMARY KEY,
+      employee_id TEXT NOT NULL,
+      periodo_id TEXT,
+      tipo TEXT NOT NULL,
+      data_ato TEXT NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
       FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
     );
 
@@ -338,6 +372,84 @@ function initSchemaAndSeed(db: DatabaseSync): void {
        VALUES ('migracao_sapl_portarias_v1', ?, ?)
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
     ).run(JSON.stringify({ appliedAt: now, totalRecords: SEED_HISTORICO_PORTARIAS_SAPL.length }), now);
+  }
+
+  // Migração / Seed Oficial de Férias (Arts. 60-68) e Licença-Prêmio (Arts. 106-112) dos Dados Abertos do SAPL
+  const migFeriasRow = db
+    .prepare("SELECT value_json FROM settings WHERE key = 'migracao_ferias_licencas_sapl_v1'")
+    .get() as { value_json: string } | undefined;
+
+  const perFlCount = db
+    .prepare("SELECT COUNT(*) as c FROM periodos_ferias_licencas")
+    .get() as { c: number };
+
+  if (!migFeriasRow || perFlCount.c === 0) {
+    const existingEmpIds = new Set(
+      (db.prepare("SELECT id FROM employees").all() as Array<{ id: string }>).map((r) => r.id)
+    );
+
+    const insPer = db.prepare(
+      `INSERT INTO periodos_ferias_licencas
+       (id, employee_id, tipo, inicio_aquisitivo, data_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         employee_id = excluded.employee_id,
+         tipo = excluded.tipo,
+         inicio_aquisitivo = excluded.inicio_aquisitivo,
+         data_json = excluded.data_json,
+         updated_at = excluded.updated_at`
+    );
+
+    for (const per of SEED_PERIODOS_FERIAS_LICENCAS) {
+      if (!existingEmpIds.has(per.employeeId)) continue;
+      insPer.run(
+        per.id,
+        per.employeeId,
+        per.tipo,
+        per.inicioAquisitivo,
+        JSON.stringify({ ...per, updatedAt: now }),
+        now
+      );
+    }
+
+    const insPort = db.prepare(
+      `INSERT INTO historico_ferias_licencas
+       (id, employee_id, periodo_id, tipo, data_ato, data_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         employee_id = excluded.employee_id,
+         periodo_id = excluded.periodo_id,
+         tipo = excluded.tipo,
+         data_ato = excluded.data_ato,
+         data_json = excluded.data_json,
+         updated_at = excluded.updated_at`
+    );
+
+    for (const port of SEED_PORTARIAS_FERIAS_LICENCAS) {
+      if (!existingEmpIds.has(port.employeeId)) continue;
+      insPort.run(
+        port.id,
+        port.employeeId,
+        port.periodoId || null,
+        port.tipo,
+        port.dataAto,
+        JSON.stringify({ ...port, updatedAt: now }),
+        now
+      );
+    }
+
+    db.prepare(
+      `INSERT INTO settings (key, value_json, updated_at)
+       VALUES ('migracao_ferias_licencas_sapl_v1', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+    ).run(
+      JSON.stringify({
+        appliedAt: now,
+        totalPeriodos: SEED_PERIODOS_FERIAS_LICENCAS.length,
+        totalPortarias: SEED_PORTARIAS_FERIAS_LICENCAS.length,
+      }),
+      now
+    );
   }
 }
 
@@ -670,10 +782,8 @@ export function getPayrollContextTables(): PayrollContextTables {
       ...getSettingJson<Partial<ConfiguracaoGeralFolha>>("config_geral", DEFAULT_CONFIG_FOLHA),
     },
     padroes: listPadroes(),
-    niveisProgressao: getSettingJson<NivelProgressao[]>(
-      "niveis_progressao",
-      SEED_NIVEIS_PROGRESSAO
-    ),
+    // Percentuais de progressão fixados em lei (Art. 2º da LC nº 76/2019 — não editáveis)
+    niveisProgressao: SEED_NIVEIS_PROGRESSAO,
     funcoesGratificadas: getSettingJson<FuncaoGratificadaConfig[]>(
       "funcoes_gratificadas",
       SEED_FUNCOES_GRATIFICADAS
@@ -1533,4 +1643,486 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
   );
 
   return { totalAcervoCurado, novasPortariasDetectadas };
+}
+
+export function listPeriodosFeriasLicencas(
+  employeeId?: string,
+  tipo?: TipoControleFeriasLicenca
+): PeriodoControleFeriasLicenca[] {
+  const db = getDb();
+  let sql = "SELECT data_json FROM periodos_ferias_licencas WHERE 1=1";
+  const params: string[] = [];
+
+  if (employeeId) {
+    sql += " AND employee_id = ?";
+    params.push(employeeId);
+  }
+  if (tipo) {
+    sql += " AND tipo = ?";
+    params.push(tipo);
+  }
+  sql += " ORDER BY inicio_aquisitivo DESC";
+
+  const rows = db.prepare(sql).all(...params) as Array<{ data_json: string }>;
+  return rows.map((r) => JSON.parse(r.data_json) as PeriodoControleFeriasLicenca);
+}
+
+export function listPortariasFeriasLicencas(
+  employeeId?: string,
+  tipo?: TipoControleFeriasLicenca
+): RegistroPortariaFeriasLicenca[] {
+  const db = getDb();
+  let sql = "SELECT data_json FROM historico_ferias_licencas WHERE 1=1";
+  const params: string[] = [];
+
+  if (employeeId) {
+    sql += " AND employee_id = ?";
+    params.push(employeeId);
+  }
+  if (tipo) {
+    sql += " AND tipo = ?";
+    params.push(tipo);
+  }
+  sql += " ORDER BY data_ato DESC, id DESC";
+
+  const rows = db.prepare(sql).all(...params) as Array<{ data_json: string }>;
+  return rows.map((r) => JSON.parse(r.data_json) as RegistroPortariaFeriasLicenca);
+}
+
+export function reconciliarPeriodosDoServidor(
+  employeeId: string,
+  tipo?: TipoControleFeriasLicenca
+): void {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const periodos = listPeriodosFeriasLicencas(employeeId, tipo);
+  const portarias = listPortariasFeriasLicencas(employeeId, tipo);
+
+  const updStmt = db.prepare(
+    `UPDATE periodos_ferias_licencas
+     SET data_json = ?, updated_at = ?
+     WHERE id = ?`
+  );
+
+  for (const per of periodos) {
+    // Preserva períodos históricos pré-digitalização quitados sem portaria digital
+    if (
+      per.employeeId === "emp-28" &&
+      per.tipo === "FERIAS" &&
+      per.inicioAquisitivo === "2017-06-03" &&
+      per.status === "QUITADO"
+    ) {
+      continue;
+    }
+    const rec = reconciliarPeriodoComPortarias(per, portarias);
+    updStmt.run(JSON.stringify({ ...rec, updatedAt: now }), now, per.id);
+  }
+}
+
+export function salvarAnotacaoLimitePeriodo(
+  periodoId: string,
+  dataLimiteAnotadaRh: string | null,
+  anotacaoLimite: string,
+  usuario: string
+): PeriodoControleFeriasLicenca | null {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT data_json FROM periodos_ferias_licencas WHERE id = ?")
+    .get(periodoId) as { data_json: string } | undefined;
+
+  if (!row) return null;
+
+  const now = new Date().toISOString();
+  const atual = JSON.parse(row.data_json) as PeriodoControleFeriasLicenca;
+  const atualizadoBase: PeriodoControleFeriasLicenca = {
+    ...atual,
+    dataLimiteAnotadaRh: dataLimiteAnotadaRh?.trim() ? dataLimiteAnotadaRh.trim() : null,
+    anotacaoLimite: anotacaoLimite || "",
+    updatedAt: now,
+  };
+
+  const portarias = listPortariasFeriasLicencas(atual.employeeId, atual.tipo);
+  const reconciliado = reconciliarPeriodoComPortarias(atualizadoBase, portarias);
+
+  db.prepare(
+    `UPDATE periodos_ferias_licencas
+     SET data_json = ?, updated_at = ?
+     WHERE id = ?`
+  ).run(JSON.stringify({ ...reconciliado, updatedAt: now }), now, periodoId);
+
+  logAudit(
+    "ANOTAR_LIMITE_FERIAS_LP",
+    `${reconciliado.tipo} (${reconciliado.inicioAquisitivo} a ${reconciliado.fimAquisitivo})`,
+    `Data limite RH: ${reconciliado.dataLimiteAnotadaRh || "Padrão legal"} • Nota: ${reconciliado.anotacaoLimite || "—"}`,
+    usuario
+  );
+
+  return reconciliado;
+}
+
+export function upsertPeriodoFeriasLicenca(
+  item: Partial<PeriodoControleFeriasLicenca> & {
+    employeeId: string;
+    tipo: TipoControleFeriasLicenca;
+    inicioAquisitivo: string;
+  },
+  usuario: string
+): PeriodoControleFeriasLicenca {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const datasLegais =
+    item.tipo === "FERIAS"
+      ? calcularDatasLegaisFerias(item.inicioAquisitivo, item.fimAquisitivo)
+      : calcularDatasLegaisLicencaPremio(
+          item.inicioAquisitivo,
+          item.fimAquisitivo,
+          item.diasDireito === 30
+        );
+
+  const id =
+    item.id ||
+    `per-${item.tipo === "FERIAS" ? "fer" : "lp"}-${item.employeeId}-${item.inicioAquisitivo.slice(0, 4)}-${datasLegais.fimAquisitivo.slice(0, 4)}-${randomUUID().slice(0, 4)}`;
+
+  const base: PeriodoControleFeriasLicenca = {
+    id,
+    employeeId: item.employeeId,
+    tipo: item.tipo,
+    inicioAquisitivo: datasLegais.inicioAquisitivo,
+    fimAquisitivo: datasLegais.fimAquisitivo,
+    inicioConcessivo: datasLegais.inicioConcessivo,
+    fimConcessivoIdeal: datasLegais.fimConcessivoIdeal,
+    dataLimiteLegal: datasLegais.dataLimiteLegal,
+    textoLimiteLegal: item.textoLimiteLegal || datasLegais.textoLimiteLegal,
+    dataLimiteAnotadaRh: item.dataLimiteAnotadaRh?.trim() || null,
+    anotacaoLimite: item.anotacaoLimite || "",
+    diasDireito: Number(item.diasDireito || (item.tipo === "FERIAS" ? 30 : 90)),
+    diasGozados: Number(item.diasGozados || 0),
+    diasConvertidosPecunia: Number(item.diasConvertidosPecunia || 0),
+    diasSaldo: Number(item.diasDireito || (item.tipo === "FERIAS" ? 30 : 90)),
+    status: "DISPONIVEL",
+    observacoes: item.observacoes || "",
+    updatedAt: now,
+  };
+
+  const portarias = listPortariasFeriasLicencas(item.employeeId, item.tipo);
+  const reconciliado = reconciliarPeriodoComPortarias(base, portarias);
+
+  db.prepare(
+    `INSERT INTO periodos_ferias_licencas
+     (id, employee_id, tipo, inicio_aquisitivo, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       employee_id = excluded.employee_id,
+       tipo = excluded.tipo,
+       inicio_aquisitivo = excluded.inicio_aquisitivo,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  ).run(
+    reconciliado.id,
+    reconciliado.employeeId,
+    reconciliado.tipo,
+    reconciliado.inicioAquisitivo,
+    JSON.stringify({ ...reconciliado, updatedAt: now }),
+    now
+  );
+
+  logAudit(
+    "SALVAR_PERIODO_FERIAS_LP",
+    `${reconciliado.tipo} (${reconciliado.inicioAquisitivo}..${reconciliado.fimAquisitivo})`,
+    `Direito: ${reconciliado.diasDireito}d • Saldo: ${reconciliado.diasSaldo}d`,
+    usuario
+  );
+
+  return reconciliado;
+}
+
+export function deletePeriodoFeriasLicenca(id: string, usuario: string): void {
+  const db = getDb();
+  db.prepare("DELETE FROM periodos_ferias_licencas WHERE id = ?").run(id);
+  logAudit("REMOVER_PERIODO_FERIAS_LP", id, "Período aquisitivo removido.", usuario);
+}
+
+export function upsertPortariaFeriasLicenca(
+  item: RegistroPortariaFeriasLicenca,
+  usuario: string
+): RegistroPortariaFeriasLicenca {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const id = item.id || `port-fl-${randomUUID().slice(0, 8)}`;
+
+  // Auto-vincula ao período aquisitivo correspondente caso periodoId não tenha sido informado
+  let periodoId = item.periodoId || null;
+  if (!periodoId && !item.vinculoAnterior && item.inicioAquisitivo) {
+    const periodosServidor = listPeriodosFeriasLicencas(item.employeeId, item.tipo);
+    const match =
+      periodosServidor.find(
+        (p) => p.inicioAquisitivo.slice(0, 7) === item.inicioAquisitivo.slice(0, 7)
+      ) ||
+      periodosServidor.find(
+        (p) => p.inicioAquisitivo.slice(0, 4) === item.inicioAquisitivo.slice(0, 4)
+      );
+    if (match) periodoId = match.id;
+  }
+
+  const normalized: RegistroPortariaFeriasLicenca = {
+    ...item,
+    id,
+    periodoId,
+    diasGozo: Number(item.diasGozo || 0),
+    diasPecunia: Number(item.diasPecunia || 0),
+    updatedAt: now,
+  };
+
+  db.prepare(
+    `INSERT INTO historico_ferias_licencas
+     (id, employee_id, periodo_id, tipo, data_ato, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       employee_id = excluded.employee_id,
+       periodo_id = excluded.periodo_id,
+       tipo = excluded.tipo,
+       data_ato = excluded.data_ato,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  ).run(
+    normalized.id,
+    normalized.employeeId,
+    normalized.periodoId || null,
+    normalized.tipo,
+    normalized.dataAto,
+    JSON.stringify(normalized),
+    now
+  );
+
+  reconciliarPeriodosDoServidor(normalized.employeeId, normalized.tipo);
+
+  logAudit(
+    "SALVAR_PORTARIA_FERIAS_LP",
+    `${normalized.tipo} • ${normalized.numeroPortaria || "s/n"}`,
+    `Gozo: ${normalized.diasGozo}d • Pecúnia: ${normalized.diasPecunia}d (${normalized.inicioGozo} a ${normalized.fimGozo})`,
+    usuario
+  );
+
+  return normalized;
+}
+
+export function deletePortariaFeriasLicenca(id: string, usuario: string): void {
+  const db = getDb();
+  const row = db
+    .prepare("SELECT data_json FROM historico_ferias_licencas WHERE id = ?")
+    .get(id) as { data_json: string } | undefined;
+
+  db.prepare("DELETE FROM historico_ferias_licencas WHERE id = ?").run(id);
+
+  if (row) {
+    const parsed = JSON.parse(row.data_json) as RegistroPortariaFeriasLicenca;
+    reconciliarPeriodosDoServidor(parsed.employeeId, parsed.tipo);
+    logAudit(
+      "REMOVER_PORTARIA_FERIAS_LP",
+      `${parsed.tipo} • ${parsed.numeroPortaria}`,
+      `Portaria ${id} removida e saldo do período recalculado.`,
+      usuario
+    );
+  }
+}
+
+export async function sincronizarFeriasLicencasSaplOnline(usuario: string): Promise<{
+  totalPortariasAcervo: number;
+  novasPortariasDetectadas: number;
+}> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const employees = listEmployees(true);
+  const existingEmpIds = new Set(employees.map((e) => e.id));
+
+  // Preserva anotações manuais do RH já feitas nos períodos existentes
+  const periodosAtuaisMap = new Map(
+    listPeriodosFeriasLicencas().map((p) => [p.id, p])
+  );
+
+  const upsertPerStmt = db.prepare(
+    `INSERT INTO periodos_ferias_licencas
+     (id, employee_id, tipo, inicio_aquisitivo, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  );
+
+  for (const seedPer of SEED_PERIODOS_FERIAS_LICENCAS) {
+    if (!existingEmpIds.has(seedPer.employeeId)) continue;
+    const prev = periodosAtuaisMap.get(seedPer.id);
+    const merged: PeriodoControleFeriasLicenca = {
+      ...seedPer,
+      dataLimiteAnotadaRh:
+        prev?.dataLimiteAnotadaRh !== undefined
+          ? prev.dataLimiteAnotadaRh
+          : seedPer.dataLimiteAnotadaRh,
+      anotacaoLimite: prev?.anotacaoLimite || seedPer.anotacaoLimite,
+      observacoes: prev?.observacoes || seedPer.observacoes,
+      updatedAt: now,
+    };
+    upsertPerStmt.run(
+      merged.id,
+      merged.employeeId,
+      merged.tipo,
+      merged.inicioAquisitivo,
+      JSON.stringify(merged),
+      now
+    );
+  }
+
+  const upsertPortStmt = db.prepare(
+    `INSERT INTO historico_ferias_licencas
+     (id, employee_id, periodo_id, tipo, data_ato, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       periodo_id = excluded.periodo_id,
+       data_ato = excluded.data_ato,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  );
+
+  let totalPortariasAcervo = 0;
+  for (const port of SEED_PORTARIAS_FERIAS_LICENCAS) {
+    if (!existingEmpIds.has(port.employeeId)) continue;
+    upsertPortStmt.run(
+      port.id,
+      port.employeeId,
+      port.periodoId || null,
+      port.tipo,
+      port.dataAto,
+      JSON.stringify({ ...port, updatedAt: now }),
+      now
+    );
+    totalPortariasAcervo++;
+  }
+
+  const urlsJaRegistradas = new Set(
+    listPortariasFeriasLicencas()
+      .map((p) => p.urlSapl)
+      .filter(Boolean)
+  );
+
+  let novasPortariasDetectadas = 0;
+  try {
+    const resp = await fetch(
+      "https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&page_size=100",
+      {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(12000),
+      }
+    );
+    if (resp.ok) {
+      const data = (await resp.json()) as {
+        results?: Array<{
+          id: number;
+          numero: string;
+          ano: number;
+          data: string;
+          ementa: string;
+          observacao?: string;
+          texto_integral?: string | null;
+        }>;
+      };
+      for (const p of data.results || []) {
+        const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
+        if (urlsJaRegistradas.has(urlSapl)) continue;
+
+        const emNorm = normalizarTextoBusca(p.ementa || "");
+        if (emNorm.includes("substituicao") || emNorm.includes("substituir")) continue;
+
+        const isFerias = emNorm.includes("ferias");
+        const isLp = emNorm.includes("licenca premio") || emNorm.includes("licenca-premio");
+        if (!isFerias && !isLp) continue;
+
+        for (const emp of employees) {
+          if (emp.regime !== "ESTATUTARIO" && emp.regime !== "COMISSIONADO") continue;
+          const nomeNorm = normalizarTextoBusca(emp.nome);
+          if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
+
+          const tipo: TipoControleFeriasLicenca = isLp ? "LICENCA_PREMIO" : "FERIAS";
+          const periodosAbertos = listPeriodosFeriasLicencas(emp.id, tipo)
+            .filter((per) => per.diasSaldo > 0)
+            .sort((a, b) => a.inicioAquisitivo.localeCompare(b.inicioAquisitivo));
+          const perAlvo = periodosAbertos[0] || null;
+
+          const novaPortaria: RegistroPortariaFeriasLicenca = {
+            id: `sapl-fl-live-${p.id}-${emp.id}`,
+            employeeId: emp.id,
+            periodoId: perAlvo?.id || null,
+            tipo,
+            numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
+            dataAto: p.data || now.slice(0, 10),
+            inicioAquisitivo: perAlvo?.inicioAquisitivo || emp.dataAdmissao,
+            fimAquisitivo: perAlvo?.fimAquisitivo || emp.dataAdmissao,
+            inicioGozo: p.data || now.slice(0, 10),
+            fimGozo: p.data || now.slice(0, 10),
+            diasGozo: tipo === "FERIAS" ? 30 : 30,
+            diasPecunia: 0,
+            status: "VIGENTE",
+            processoOuResumo: p.ementa,
+            observacoes: [
+              p.observacao?.trim(),
+              "Importada automaticamente via API de Dados Abertos do SAPL — conferir dias de gozo/pecúnia.",
+            ]
+              .filter(Boolean)
+              .join(" • "),
+            urlSapl,
+            urlPdf: p.texto_integral
+              ? p.texto_integral.replace("http://", "https://")
+              : null,
+            updatedAt: now,
+          };
+
+          upsertPortStmt.run(
+            novaPortaria.id,
+            novaPortaria.employeeId,
+            novaPortaria.periodoId || null,
+            novaPortaria.tipo,
+            novaPortaria.dataAto,
+            JSON.stringify(novaPortaria),
+            now
+          );
+          urlsJaRegistradas.add(urlSapl);
+          novasPortariasDetectadas++;
+        }
+      }
+    }
+  } catch {
+    // Mantém acervo curado caso SAPL esteja temporariamente indisponível
+  }
+
+  for (const emp of employees) {
+    if (emp.regime === "ESTATUTARIO" || emp.regime === "COMISSIONADO") {
+      reconciliarPeriodosDoServidor(emp.id);
+    }
+  }
+
+  logAudit(
+    "SINCRONIZAR_FERIAS_SAPL",
+    "historico_ferias_licencas",
+    `Acervo SAPL de Férias e Licença-Prêmio sincronizado (${totalPortariasAcervo} portarias curadas, ${novasPortariasDetectadas} novas detectadas).`,
+    usuario
+  );
+
+  return { totalPortariasAcervo, novasPortariasDetectadas };
+}
+
+export function getPainelFeriasLicencas(employeeId?: string) {
+  const employees = listEmployees(false).filter(
+    (e) => e.regime === "ESTATUTARIO" || e.regime === "COMISSIONADO"
+  );
+  const periodos = listPeriodosFeriasLicencas(employeeId);
+  const portarias = listPortariasFeriasLicencas(employeeId);
+  const alertas = gerarAlertasFeriasLicencas(employees, listPeriodosFeriasLicencas());
+  const tables = getPayrollContextTables();
+
+  return {
+    employees,
+    periodos,
+    portarias,
+    alertas,
+    tables,
+  };
 }

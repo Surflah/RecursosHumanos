@@ -105,26 +105,6 @@ export default function PadroesPage() {
     }
   }
 
-  async function salvarNiveisProgressao() {
-    setSaving(true);
-    setMsg(null);
-    try {
-      const res = await fetch("/api/padroes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acao: "salvar_niveis_progressao", niveisProgressao: niveis }),
-      });
-      if (res.ok) {
-        setMsg({
-          tipo: "ok",
-          texto: "Tabela de percentuais de Progressão Funcional (Anexo V) salva com sucesso!",
-        });
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function aplicarRgaEmLote(e: React.FormEvent) {
     e.preventDefault();
     const pct = Number(rgaPct.replace(",", "."));
@@ -332,22 +312,17 @@ export default function PadroesPage() {
             >
               <div>
                 <h2 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
-                  Matriz Salarial de Evolução Funcional (Anexo V — Classes I/B até XV/P)
+                  Matriz Salarial de Evolução Funcional (Art. 2º da LC nº 76/2019 e Anexo V — Classes I/B até XV/P)
                 </h2>
                 <p style={{ fontSize: "0.84rem", color: "#64748b" }}>
                   As células destacadas em azul mostram onde os atuais servidores efetivos da Câmara
-                  estão posicionados hoje. Você pode editar os percentuais de qualquer classe na
-                  coluna de percentual!
+                  estão posicionados hoje. Os percentuais acumulados de progressão são fixados em lei
+                  (LC nº 76/2019) e os valores em R$ atualizam-se automaticamente quando os Padrões são reajustados.
                 </p>
               </div>
-              <button
-                type="button"
-                className="btn btn-emerald"
-                onClick={salvarNiveisProgressao}
-                disabled={saving}
-              >
-                💾 Salvar Percentuais de Progressão
-              </button>
+              <span className="badge badge-slate mono" style={{ padding: "8px 12px", fontWeight: 700 }}>
+                🔒 Percentuais Fixados em Lei (Art. 2º LC 76/2019)
+              </span>
             </div>
 
             <div
@@ -359,11 +334,11 @@ export default function PadroesPage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Nível / Classe</th>
-                    <th>Interstício</th>
-                    <th>% Acumulado</th>
+                    <th scope="col">Nível / Classe</th>
+                    <th scope="col">Interstício</th>
+                    <th scope="col">% Acumulado (Lei)</th>
                     {padroesEfetivos.map((p) => (
-                      <th key={p.id} className="text-right">
+                      <th key={p.id} scope="col" className="text-right">
                         Padrão {p.codigo}
                         {p.cargaHorariaSemanalRef === 10 ? " (30h=3x)" : ""}
                       </th>
@@ -371,9 +346,9 @@ export default function PadroesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {niveis.map((n, idx) => (
+                  {niveis.map((n) => (
                     <tr key={n.nivel}>
-                      <th>
+                      <th scope="row">
                         <span className="mono" style={{ fontWeight: 800 }}>
                           {n.romano}
                         </span>{" "}
@@ -381,27 +356,14 @@ export default function PadroesPage() {
                       </th>
                       <td className="mono">{n.tempoAnos === 0 ? "Admissão" : `${n.tempoAnos} anos`}</td>
                       <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                          <input
-                            type="number"
-                            step="0.01"
-                            aria-label={`Percentual nível ${n.romano}`}
-                            value={n.percentual}
-                            onChange={(e) => {
-                              const copia = [...niveis];
-                              copia[idx] = { ...n, percentual: Number(e.target.value) };
-                              setNiveis(copia);
-                            }}
-                            style={{
-                              width: "84px",
-                              padding: "5px 8px",
-                              borderRadius: "6px",
-                              border: "1px solid #cbd5e1",
-                              fontFamily: "JetBrains Mono, monospace",
-                            }}
-                          />
-                          <span>%</span>
-                        </div>
+                        <span
+                          className="badge badge-slate mono"
+                          style={{ fontWeight: 800, fontSize: "0.84rem", color: "#0f172a" }}
+                        >
+                          {n.percentual === 0
+                            ? "Inicial (0,00%)"
+                            : `${n.percentual.toFixed(2).replace(".", ",")}%`}
+                        </span>
                       </td>
                       {padroesEfetivos.map((p) => {
                         const mult = p.cargaHorariaSemanalRef === 10 ? 3 : 1;

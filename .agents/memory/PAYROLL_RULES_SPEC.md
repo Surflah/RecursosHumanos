@@ -145,3 +145,26 @@ Documento consolidado a partir de:
    - `182` Desconto Plano Odontológico (`R$ 52,36`).
    - `1082` Plano Saúde ASPMI (titular, conforme faixa/plano), `188` Dependente Pl. Saúde 1, `976` Dependente Pl. Saúde 2, `190` Despesas/Coparticipação Pl. Saúde.
    - Empréstimos Consignados com controle de parcela `[atual/total]` (`139`, `1025`, `1032`, `1058`, `1066` Sicredi; `969`, `985` BB; `1105`, `1133`, `1200` Acredicoop), respeitando margem consignável de 30% (Art. 21 § único Res. 07/2014).
+
+---
+
+## 6. Férias, Licença-Prêmio e 13º Salário (`LC nº 44/2014` e `LC nº 76/2019`)
+
+1. **Férias (`Arts. 60 a 68 da LC nº 44/2014`)**:
+   - **Abrangência**: Servidores Efetivos (`ESTATUTARIO`) e Comissionados (`COMISSIONADO`). Vereadores (`AGENTE_POLITICO`) não possuem férias estatutárias.
+   - **Período Aquisitivo (Art. 60)**: 12 meses de exercício = `30 dias` de férias.
+   - **Período Concessivo & Limite Anti-Dobra (Arts. 61 e 67)**: Janela ordinária nos 12 meses subsequentes ao término do aquisitivo. É proibida a acumulação de mais de **2 períodos** (`Art. 61`); completar o 3º período aquisitivo sem usufruir o 1º obriga o pagamento **em dobro** (`Art. 67`, limite máximo = `fimAquisitivo + 24 meses`).
+   - **Adicional de Férias (Art. 63)**: **`1/2` (`50%`) da remuneração**, pago até 2 dias antes do início do gozo (`1/3` no Art. 64 aplica-se somente ao Magistério).
+   - **Abono Pecuniário (Art. 60 §1º)**: Conversão facultativa de **`1/3` (`10 dias`)** em pecúnia indenizatória, desde que requerida com pelo menos **30 dias** de antecedência.
+
+2. **Licença-Prêmio por Assiduidade (`Arts. 106 a 112 da LC nº 44/2014`)**:
+   - **Abrangência**: Exclusiva de servidores titulares de cargo efetivo (`ESTATUTARIO`, `Art. 106 caput`).
+   - **Período Aquisitivo — Quinquênio (Art. 106)**: A cada **5 anos** de efetivo serviço público municipal = **`90 dias`** de licença remunerada (`30 dias` na regra de transição do `§1º` para quinquênios fechados antes de `12/09/2014` sem pedido anterior; cada 3 faltas injustificadas no ano reduzem 30 dias conforme `§2º`).
+   - **Concessão e Limite Legal (Art. 108)**: Usufruível a qualquer tempo mediante requerimento com **45 dias** de antecedência (`§1º`), parcelável em **até 3 períodos** (`§1º`), despacho/concessão em até **180 dias** (`§2º`), limite simultâneo de `1/5` dos servidores do setor (`§3º`), e **obrigatoriamente gozada integralmente antes da aposentadoria** (`Art. 108 caput`, ressalvada indenização na inativação pelo `Art. 111`).
+   - **Conversão em Pecúnia (Art. 110)**: Até **`1/3` (`30 dias`)** por quinquênio a título de indenização.
+
+3. **13º Salário / Gratificação Natalina (`Arts. 69 a 72 da LC nº 44/2014`)**:
+   - Devido exclusivamente aos servidores **Efetivos (`ESTATUTARIO`)** e **Comissionados (`COMISSIONADO`)**. **Vereadores (`AGENTE_POLITICO`) e Estagiários (`ESTAGIARIO`) não recebem 13º Salário**.
+
+4. **Imutabilidade Legal da Matriz de Progressão (`Art. 2º da LC nº 76/2019`)**:
+   - Os percentuais acumulados das 15 classes (`I/B = 0%`, `II/C = 4,14%`, `III/D = 8,44%`, ..., `XV/P = 73,84%`) são fixados em lei complementar e bloqueados contra edição manual na interface e na API.

@@ -5,9 +5,11 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 ## 1. Domínio Central e Motor de Cálculo (`src/core/`)
 - [`src/core/types.ts`](../src/core/types.ts): Contratos TypeScript de todos os regimes (`AGENTE_POLITICO`, `ESTATUTARIO`, `COMISSIONADO`, `ESTAGIARIO`), Padrões, Progressão Funcional, Configurações de Verbas, Empréstimos Consignados, Lançamentos Mensais, Holerites e Resumo Geral.
 - [`src/core/payroll-engine.ts`](../src/core/payroll-engine.ts): Motor puro e determinístico de cálculo centesimal da folha (`calcularHoleriteServidor`, `consolidarResumoGeralFolha`, `avaliarEvolucaoServidorNaCompetencia`, `resolverEmployeeComHistoricoNaCompetencia`, `obterValorAuxilioAlimentacaoCheio`).
-- [`src/core/thirteenth-engine.ts`](../src/core/thirteenth-engine.ts): Motor de cálculo e simulação de 1ª e 2ª parcelas do 13º salário e encargos patronais (Arts. 69–72 LC 44/2014).
+- [`src/core/thirteenth-engine.ts`](../src/core/thirteenth-engine.ts): Motor de cálculo e simulação de 1ª e 2ª parcelas do 13º salário e encargos patronais (Arts. 69–72 LC 44/2014, exclusivo para Efetivos e Comissionados).
+- [`src/core/ferias-engine.ts`](../src/core/ferias-engine.ts): Motor de prazos aquisitivos/concessivos, limite anti-dobra, reconciliação automática de saldos, alertas e simulação financeira de Férias (Arts. 60–68 LC 44/2014, adicional de 1/2 e abono 1/3) e Licença-Prêmio (Arts. 106–112 LC 44/2014).
 - [`src/core/seed-2026.ts`](../src/core/seed-2026.ts): Tabelas oficiais de 2026 (LC 76/2019 + LC 219/2026, Anexo V Res. 07/2014, Anexo II LC 44/2014, INSS/IRRF 2026) + os 36 vínculos e 32 consignados reais de `11/2026`.
-- [`src/core/sapl-portarias-seed.ts`](../src/core/sapl-portarias-seed.ts): Acervo curado de 354 Portarias e Decretos Legislativos oficiais extraídos dos dados abertos do SAPL (`https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/`) com links diretos para a norma e o PDF assinado.
+- [`src/core/sapl-portarias-seed.ts`](../src/core/sapl-portarias-seed.ts): Acervo curado de 354 Portarias e Decretos Legislativos oficiais de evolução funcional extraídos do SAPL.
+- [`src/core/ferias-licencas-seed.ts`](../src/core/ferias-licencas-seed.ts): Acervo oficial de 176 períodos aquisitivos/concessivos e 147 concessões de Férias e Licença-Prêmio extraídas das Portarias do SAPL com links diretos para norma e PDF assinado.
 
 ## 2. Persistência SQLite WAL & Utilitários (`src/services/` e `src/lib/`)
 - [`src/services/db.ts`](../src/services/db.ts): Banco SQLite nativo (`node:sqlite` WAL) em `data/rh-folha.db` com tabelas `users`, `settings`, `padroes_vencimento`, `employees`, `emprestimos`, `rubricas_fixas`, `competencias`, `lancamentos_mensais` e `audit_logs`.
@@ -25,6 +27,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/app/api/config/route.ts`](../src/app/api/config/route.ts): Configuração individual de cada verba, FGs, Auxílio Saúde, INSS, IPESI, IRRF e auditoria.
 - [`src/app/api/evolucoes/route.ts`](../src/app/api/evolucoes/route.ts): CRUD do histórico de evoluções e portarias por verba e servidor, com recálculo imediato na folha.
 - [`src/app/api/decimo-terceiro/route.ts`](../src/app/api/decimo-terceiro/route.ts): Simulação anual de 1ª e 2ª parcelas do 13º salário.
+- [`src/app/api/ferias-licencas/route.ts`](../src/app/api/ferias-licencas/route.ts): Gestão de períodos aquisitivos/concessivos, anotação de prazo limite pelo RH, portarias de Férias/Licença-Prêmio e sincronização ao vivo com o SAPL.
 
 ## 4. Páginas e Componentes de Interface (`src/app/` e `src/components/`)
 - [`src/app/login/page.tsx`](../src/app/login/page.tsx): Tela institucional de login (`/login`).
@@ -38,6 +41,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/app/(protected)/verbas/page.tsx`](../src/app/(protected)/verbas/page.tsx): Central de Gestão por Verba e Histórico de Portarias (`/verbas`).
 - [`src/app/(protected)/dossie/page.tsx`](../src/app/(protected)/dossie/page.tsx): Raio-X individual do servidor, fórmulas abertas e conferidor lado a lado com IPM (`/dossie`).
 - [`src/app/(protected)/decimo-terceiro/page.tsx`](../src/app/(protected)/decimo-terceiro/page.tsx): Simulador completo do 13º salário — 1ª parcela adiantamento e 2ª parcela fechamento (`/decimo-terceiro`).
+- [`src/app/(protected)/ferias-licencas/page.tsx`](../src/app/(protected)/ferias-licencas/page.tsx): Central completa de Férias & Licença-Prêmio — alertas anti-dobra, ficha de períodos com anotação de limite pelo RH, portarias SAPL e simulador financeiro (`/ferias-licencas`).
 
 ## 5. Scripts e Infraestrutura (`scripts/` e `deploy/`)
 - [`scripts/verify-11-2026.ts`](../scripts/verify-11-2026.ts): Auditoria automatizada que valida os 36 holerites e o Resumo Geral de `11/2026` ao centavo (`npm run verify:folha`).

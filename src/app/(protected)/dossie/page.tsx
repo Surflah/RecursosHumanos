@@ -267,6 +267,15 @@ function DossieConferenciaContent() {
               >
                 📜 Editar Portarias / Evoluções
               </Link>
+              {(selectedEmp.regime === "ESTATUTARIO" ||
+                selectedEmp.regime === "COMISSIONADO") && (
+                <Link
+                  href={`/ferias-licencas?employeeId=${selectedEmp.id}`}
+                  className="btn btn-secondary"
+                >
+                  🏖️ Férias &amp; Licença-Prêmio
+                </Link>
+              )}
               <Link
                 href={`/imprimir?competencia=${competencia}&modo=holerites&emp=${selectedEmp.id}`}
                 target="_blank"
