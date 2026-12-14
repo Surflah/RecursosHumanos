@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
-- **Última Atualização**: 2026-12-07
-- **Fase Atual**: **Em Produção v1.3 (Online c/ HTTPS + Acervo SAPL Integral: Verbas + Férias & Licença-Prêmio)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM por Funcionário (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos oficiais SAPL), Controle de Férias & Licença-Prêmio (`/ferias-licencas` — 176 períodos aquisitivos/concessivos + 147 portarias SAPL, alertas anti-dobra e anotação de limite pelo RH), Padrões & Progressão (`/padroes` — percentuais do Art. 2º da LC nº 76/2019 travados por lei) e Simulador de 13º Salário (`/decimo-terceiro` — exclusivo para Efetivos e Comissionados, sem Vereadores).
+- **Última Atualização**: 2026-12-14
+- **Fase Atual**: **Em Produção v1.4 (Demonstrativo Oficial A4/PDF de Férias & Licença-Prêmio + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM por Funcionário (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos oficiais SAPL), Controle de Férias & Licença-Prêmio (`/ferias-licencas` — 176 períodos aquisitivos/concessivos + 147 portarias SAPL, alertas anti-dobra, anotação de limite pelo RH e **Demonstrativo/Memória de Cálculo editável com emissão de PDF A4 institucional com brasão da Câmara**), Padrões & Progressão (`/padroes` — percentuais do Art. 2º da LC nº 76/2019 travados por lei) e Simulador de 13º Salário (`/decimo-terceiro` — exclusivo para Efetivos e Comissionados).
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`

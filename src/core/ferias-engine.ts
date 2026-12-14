@@ -1,10 +1,12 @@
 import {
   AlertaFeriasLicenca,
   Employee,
+  HistoricoEvolucaoVerba,
   PeriodoControleFeriasLicenca,
   RegistroPortariaFeriasLicenca,
   SimulacaoFinanceiraFeriasLicenca,
   StatusPeriodoFeriasLicenca,
+  TipoControleFeriasLicenca,
 } from "./types";
 import { calcularHoleriteServidor, PayrollContextTables, round2 } from "./payroll-engine";
 
@@ -473,5 +475,338 @@ export function simularFinanceiroFeriasELicenca(
     totalExtraBrutoFerias,
     diasLicencaPremioPecunia,
     valorIndenizacaoLicencaPremio,
+  };
+}
+
+export type ModoIrrfFerias = "FOLHA_MENSAL_ZERO" | "CALCULAR_SOBRE_MEIO" | "MANUAL";
+
+export interface RubricaComposicaoBaseFerias {
+  codigo: string;
+  descricao: string;
+  referencia: number;
+  valor: number;
+}
+
+export interface ParametrosDemonstrativoFerias {
+  tipoBeneficio: TipoControleFeriasLicenca;
+  competenciaBase: string;                // "YYYY-MM" (Art. 65 LC 44/2014)
+  incluirFgNaBase: boolean;               // true por padrão
+  mediaVariaveisArt65: number;            // R$ média 12m verbas variáveis (Art. 65)
+  overrideRemuneracaoBase?: number | null;
+
+  // Controle de dias do período
+  faltasInjustificadas: number;
+  suspensoesContagemDias: number;
+  totalDiasAdquiridos: number;            // 30 (Férias) ou 90/30 (LP)
+  overridePenalidadesDias?: number | null;
+  diasJaTiradosHistorico: number;
+  diasNestePedidoGozo: number;            // Ex: 20
+  diasVendidosAbono: number;              // Ex: 10 (Férias) ou até 30 (LP)
+
+  // Memória financeira
+  diasInformativoFolhaMensal?: number | null; // Padrão: 30 p/ Férias ou diasGozo p/ LP
+  diasRefAdicionalMeio?: number | null;       // Padrão: diasNestePedidoGozo + diasVendidosAbono (ex: 30)
+  incluirTercoSobreAbono: boolean;            // 1/3 sobre o valor do Abono Pecuniário (padrão true nas Férias)
+  incluirAntecipacao13: boolean;              // Opcional: 50% do 13º quando requerido junto às férias
+  overrideValorFeriasMeio?: number | null;
+  overrideValorAbonoPecuniario?: number | null;
+  overrideValorTercoAbono?: number | null;
+  overrideValorAntecipacao13?: number | null;
+
+  // IRRF
+  modoIrrf: ModoIrrfFerias;
+  overrideValorIrrf?: number | null;
+}
+
+export interface ResultadoDemonstrativoFerias {
+  rubricasBase: RubricaComposicaoBaseFerias[];
+  remuneracaoBaseAutomatica: number;
+  remuneracaoBaseAplicada: number;
+  baseFoiEditada: boolean;
+
+  // Apuração de dias
+  totalDiasAdquiridos: number;
+  penalidadeFaltasAutomatica: number;
+  penalidadesAplicadas: number;
+  diasJaTiradosHistorico: number;
+  diasNestePedidoGozo: number;
+  diasVendidosAbono: number;
+  saldoRemanescenteDias: number;
+
+  // Linha informativa (recebida na folha mensal — NÃO somada ao pagamento avulso)
+  diasInformativoFolhaMensal: number;
+  valorInformativoFolhaMensal: number;
+
+  // Parcelas efetivamente pagas no processo de férias / pecúnia
+  diasRefAdicionalMeio: number;
+  valorFeriasMeioAutomatico: number;
+  valorFeriasMeio: number;
+
+  valorAbonoPecuniarioAutomatico: number;
+  valorAbonoPecuniario: number;
+
+  valorTercoAbonoAutomatico: number;
+  valorTercoAbono: number;
+
+  valorAntecipacao13Automatico: number;
+  valorAntecipacao13: number;
+
+  valorIrrfAutomaticoSobreMeio: number;
+  valorIrrfAplicado: number;
+
+  totalBrutoProcesso: number;
+  totalLiquidoProcesso: number;
+}
+
+export function calcularPenalidadeFaltasAutomatica(
+  tipo: TipoControleFeriasLicenca,
+  faltasInjustificadas: number
+): number {
+  const f = Math.max(0, Math.floor(Number(faltasInjustificadas || 0)));
+  if (f === 0) return 0;
+  if (tipo === "LICENCA_PREMIO") {
+    // Art. 106 §2º LC 44/2014: a cada 3 faltas injustificadas desconta 1 mês (30 dias)
+    return Math.min(90, Math.floor(f / 3) * 30);
+  }
+  // Férias (redução proporcional padrão sobre 30 dias)
+  if (f <= 5) return 0;
+  if (f <= 14) return 6;
+  if (f <= 23) return 12;
+  if (f <= 32) return 18;
+  return 30;
+}
+
+function calcularIrrf2026Isolado(
+  rendimentoTributavel: number,
+  emp: Employee,
+  tables: PayrollContextTables
+): number {
+  if (rendimentoTributavel <= 0) return 0;
+  const { config } = tables;
+  const deducaoDependentes = round2((emp.dependentesIrrf || 0) * config.irrfDeduccaoDependente);
+  const usaSimplificado =
+    emp.forcarDescontoSimplificadoIrrf || config.irrfDescontoSimplificado > deducaoDependentes;
+  const baseLiquida = usaSimplificado
+    ? Math.max(0, round2(rendimentoTributavel - config.irrfDescontoSimplificado))
+    : Math.max(0, round2(rendimentoTributavel - deducaoDependentes));
+
+  const faixasOrd = [...tables.faixasIrrf].sort((a, b) => a.ordem - b.ordem);
+  const faixa = faixasOrd.find((f) => f.ateValor === null || baseLiquida <= f.ateValor);
+  if (!faixa || faixa.aliquota <= 0) return 0;
+
+  const impTabela = Math.max(
+    0,
+    round2(baseLiquida * (faixa.aliquota / 100) - faixa.parcelaDeduzir)
+  );
+
+  if (!config.irrfRedutor2026Ativo) return impTabela;
+  if (rendimentoTributavel <= config.irrfIsencaoRendimentoAte) return 0;
+  if (rendimentoTributavel <= config.irrfRedutorRendimentoAte) {
+    const redutor = Math.max(
+      0,
+      config.irrfRedutorConstante - config.irrfRedutorFator * rendimentoTributavel
+    );
+    return Math.max(0, round2(impTabela - redutor));
+  }
+  return impTabela;
+}
+
+/**
+ * Calcula o Demonstrativo e Memória de Cálculo completa para instrução do processo de
+ * Férias (Arts. 60 a 68 LC 44/2014) ou Licença-Prêmio (Arts. 106 a 112 LC 44/2014),
+ * separando claramente a remuneração paga na folha mensal dos valores pagos no ato das férias.
+ */
+export function calcularDemonstrativoProcessoFerias(
+  emp: Employee,
+  tables: PayrollContextTables,
+  params: ParametrosDemonstrativoFerias,
+  historicoServidor: HistoricoEvolucaoVerba[] = []
+): ResultadoDemonstrativoFerias {
+  const comp = params.competenciaBase || "2026-11";
+  const holerite = calcularHoleriteServidor(
+    emp,
+    comp,
+    tables,
+    undefined,
+    [],
+    [],
+    historicoServidor
+  );
+
+  // Exclui verbas indenizatórias/transitórias (Aux. Alimentação 258, Aux. Saúde 187, Comissão 1086, Abono Perm. 1001/1235)
+  const codigosForaDaBase = new Set(["258", "187", "1086", "1001", "1235"]);
+  const codigosFg = new Set(["63", "1106"]);
+
+  const rubricasBase: RubricaComposicaoBaseFerias[] = holerite.linhas
+    .filter((l) => {
+      if (l.tipo !== "PROVENTO") return false;
+      if (codigosForaDaBase.has(l.codigo)) return false;
+      if (!params.incluirFgNaBase && codigosFg.has(l.codigo)) return false;
+      return true;
+    })
+    .map((l) => ({
+      codigo: l.codigo,
+      descricao: l.descricao,
+      referencia: l.referencia,
+      valor: l.valor,
+    }));
+
+  if ((params.mediaVariaveisArt65 || 0) > 0) {
+    rubricasBase.push({
+      codigo: "ART65",
+      descricao: "Média 12m Verbas Variáveis (Art. 65 LC 44/2014)",
+      referencia: 12,
+      valor: round2(params.mediaVariaveisArt65),
+    });
+  }
+
+  const remuneracaoBaseAutomatica = round2(
+    rubricasBase.reduce((acc, r) => acc + r.valor, 0)
+  );
+
+  const baseFoiEditada =
+    params.overrideRemuneracaoBase !== null &&
+    params.overrideRemuneracaoBase !== undefined &&
+    !Number.isNaN(params.overrideRemuneracaoBase);
+
+  const remuneracaoBaseAplicada = baseFoiEditada
+    ? round2(Number(params.overrideRemuneracaoBase))
+    : remuneracaoBaseAutomatica;
+
+  // Apuração de dias
+  const totalDiasAdquiridos = Math.max(0, Number(params.totalDiasAdquiridos || 0));
+  const penalidadeFaltasAutomatica = calcularPenalidadeFaltasAutomatica(
+    params.tipoBeneficio,
+    params.faltasInjustificadas
+  );
+  const penalidadesAplicadas =
+    params.overridePenalidadesDias !== null &&
+    params.overridePenalidadesDias !== undefined &&
+    !Number.isNaN(params.overridePenalidadesDias)
+      ? Math.max(0, Number(params.overridePenalidadesDias))
+      : penalidadeFaltasAutomatica;
+
+  const diasJaTiradosHistorico = Math.max(0, Number(params.diasJaTiradosHistorico || 0));
+  const diasNestePedidoGozo = Math.max(0, Number(params.diasNestePedidoGozo || 0));
+  const diasVendidosAbono = Math.max(0, Number(params.diasVendidosAbono || 0));
+
+  const saldoRemanescenteDias =
+    totalDiasAdquiridos -
+    penalidadesAplicadas -
+    diasJaTiradosHistorico -
+    diasNestePedidoGozo -
+    diasVendidosAbono;
+
+  // Linha informativa (recebida na folha mensal — não entra no pagamento avulso de férias)
+  const diasInformativoFolhaMensal =
+    params.diasInformativoFolhaMensal !== null &&
+    params.diasInformativoFolhaMensal !== undefined
+      ? Math.max(0, Number(params.diasInformativoFolhaMensal))
+      : params.tipoBeneficio === "FERIAS"
+      ? 30
+      : diasNestePedidoGozo;
+
+  const valorInformativoFolhaMensal = round2(
+    (remuneracaoBaseAplicada / 30) * diasInformativoFolhaMensal
+  );
+
+  // Cálculos efetivos do pagamento do processo
+  const diasRefAdicionalMeio =
+    params.tipoBeneficio === "FERIAS"
+      ? params.diasRefAdicionalMeio !== null && params.diasRefAdicionalMeio !== undefined
+        ? Math.max(0, Number(params.diasRefAdicionalMeio))
+        : diasNestePedidoGozo + diasVendidosAbono
+      : 0;
+
+  const valorFeriasMeioAutomatico =
+    params.tipoBeneficio === "FERIAS"
+      ? round2((remuneracaoBaseAplicada * 0.5 * diasRefAdicionalMeio) / 30)
+      : 0;
+
+  const valorFeriasMeio =
+    params.overrideValorFeriasMeio !== null && params.overrideValorFeriasMeio !== undefined
+      ? round2(Number(params.overrideValorFeriasMeio))
+      : valorFeriasMeioAutomatico;
+
+  const valorAbonoPecuniarioAutomatico =
+    diasVendidosAbono > 0
+      ? round2((remuneracaoBaseAplicada / 30) * diasVendidosAbono)
+      : 0;
+
+  const valorAbonoPecuniario =
+    params.overrideValorAbonoPecuniario !== null &&
+    params.overrideValorAbonoPecuniario !== undefined
+      ? round2(Number(params.overrideValorAbonoPecuniario))
+      : valorAbonoPecuniarioAutomatico;
+
+  const valorTercoAbonoAutomatico =
+    params.incluirTercoSobreAbono && valorAbonoPecuniario > 0
+      ? round2(valorAbonoPecuniario / 3)
+      : 0;
+
+  const valorTercoAbono =
+    params.incluirTercoSobreAbono
+      ? params.overrideValorTercoAbono !== null && params.overrideValorTercoAbono !== undefined
+        ? round2(Number(params.overrideValorTercoAbono))
+        : valorTercoAbonoAutomatico
+      : 0;
+
+  const valorAntecipacao13Automatico = params.incluirAntecipacao13
+    ? round2(remuneracaoBaseAplicada * 0.5)
+    : 0;
+
+  const valorAntecipacao13 = params.incluirAntecipacao13
+    ? params.overrideValorAntecipacao13 !== null &&
+      params.overrideValorAntecipacao13 !== undefined
+      ? round2(Number(params.overrideValorAntecipacao13))
+      : valorAntecipacao13Automatico
+    : 0;
+
+  const valorIrrfAutomaticoSobreMeio =
+    params.tipoBeneficio === "FERIAS"
+      ? calcularIrrf2026Isolado(valorFeriasMeio, emp, tables)
+      : 0;
+
+  let valorIrrfAplicado = 0;
+  if (params.modoIrrf === "CALCULAR_SOBRE_MEIO") {
+    valorIrrfAplicado = valorIrrfAutomaticoSobreMeio;
+  } else if (params.modoIrrf === "MANUAL") {
+    valorIrrfAplicado = Math.max(0, round2(Number(params.overrideValorIrrf || 0)));
+  } else {
+    valorIrrfAplicado = 0;
+  }
+
+  const totalBrutoProcesso = round2(
+    valorFeriasMeio + valorAbonoPecuniario + valorTercoAbono + valorAntecipacao13
+  );
+  const totalLiquidoProcesso = round2(Math.max(0, totalBrutoProcesso - valorIrrfAplicado));
+
+  return {
+    rubricasBase,
+    remuneracaoBaseAutomatica,
+    remuneracaoBaseAplicada,
+    baseFoiEditada,
+    totalDiasAdquiridos,
+    penalidadeFaltasAutomatica,
+    penalidadesAplicadas,
+    diasJaTiradosHistorico,
+    diasNestePedidoGozo,
+    diasVendidosAbono,
+    saldoRemanescenteDias,
+    diasInformativoFolhaMensal,
+    valorInformativoFolhaMensal,
+    diasRefAdicionalMeio,
+    valorFeriasMeioAutomatico,
+    valorFeriasMeio,
+    valorAbonoPecuniarioAutomatico,
+    valorAbonoPecuniario,
+    valorTercoAbonoAutomatico,
+    valorTercoAbono,
+    valorAntecipacao13Automatico,
+    valorAntecipacao13,
+    valorIrrfAutomaticoSobreMeio,
+    valorIrrfAplicado,
+    totalBrutoProcesso,
+    totalLiquidoProcesso,
   };
 }

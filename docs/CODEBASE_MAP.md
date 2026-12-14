@@ -34,6 +34,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/components/AppShell.tsx`](../src/components/AppShell.tsx): Layout autenticado com barra lateral responsiva.
 - [`src/components/FolhaMensalClient.tsx`](../src/components/FolhaMensalClient.tsx): Painel principal da folha mensal (`/`), alertas automáticos de Anuênio/Progressão, editor do mês + preview do holerite e Resumo Geral Analítico.
 - [`src/components/OfficialPayslipView.tsx`](../src/components/OfficialPayslipView.tsx): Renderizador fiel do Recibo de Pagamento da Câmara Municipal de Itapoá.
+- [`src/components/SimuladorDemonstrativoFerias.tsx`](../src/components/SimuladorDemonstrativoFerias.tsx): Simulador interativo (automático + editável) e gerador do Documento Oficial A4 em PDF de Memória de Cálculo para processos de Férias e Licença-Prêmio.
 - [`src/app/(protected)/servidores/page.tsx`](../src/app/(protected)/servidores/page.tsx): Gestão de servidores efetivos, cargos rotativos (vereadores/comissionados) e consignados (`/servidores`).
 - [`src/app/(protected)/padroes/page.tsx`](../src/app/(protected)/padroes/page.tsx): Página dedicada de Padrões de Vencimento, Matriz de Progressão I–XV e Simulador RGA (`/padroes`).
 - [`src/app/(protected)/configuracoes/page.tsx`](../src/app/(protected)/configuracoes/page.tsx): Parametrização de cada verba/alíquota, usuários e auditoria (`/configuracoes`).

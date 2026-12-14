@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   AlertaFeriasLicenca,
   Employee,
+  HistoricoEvolucaoVerba,
   PeriodoControleFeriasLicenca,
   RegistroPortariaFeriasLicenca,
   StatusPeriodoFeriasLicenca,
@@ -15,9 +16,9 @@ import { PayrollContextTables } from "@/core/payroll-engine";
 import {
   calcularDatasLegaisFerias,
   calcularDatasLegaisLicencaPremio,
-  simularFinanceiroFeriasELicenca,
 } from "@/core/ferias-engine";
-import { formatCurrency, formatDateBr } from "@/lib/formatters";
+import { formatDateBr } from "@/lib/formatters";
+import { SimuladorDemonstrativoFerias } from "@/components/SimuladorDemonstrativoFerias";
 
 type AbaFerias = "painel" | "ficha" | "portarias" | "simulador";
 
@@ -50,6 +51,12 @@ function FeriasLicencasContent() {
   const [portarias, setPortarias] = useState<RegistroPortariaFeriasLicenca[]>([]);
   const [alertas, setAlertas] = useState<AlertaFeriasLicenca[]>([]);
   const [tables, setTables] = useState<PayrollContextTables | null>(null);
+  const [historicoEvolucoes, setHistoricoEvolucoes] = useState<HistoricoEvolucaoVerba[]>([]);
+  const [presetSimulador, setPresetSimulador] = useState<{
+    periodo?: PeriodoControleFeriasLicenca;
+    portaria?: RegistroPortariaFeriasLicenca;
+    nonce: number;
+  } | null>(null);
 
   const [selectedEmpId, setSelectedEmpId] = useState<string>(initialEmpParam);
   const [loading, setLoading] = useState(true);
@@ -65,11 +72,6 @@ function FeriasLicencasContent() {
   const [apenasSaldoAbertoFicha, setApenasSaldoAbertoFicha] = useState(false);
   const [buscaPortarias, setBuscaPortarias] = useState("");
   const [filtroTipoPortaria, setFiltroTipoPortaria] = useState<"TODOS" | TipoControleFeriasLicenca>("TODOS");
-
-  // Simulador financeiro
-  const [simDiasGozoFerias, setSimDiasGozoFerias] = useState<number>(20);
-  const [simAbonoUmTerco, setSimAbonoUmTerco] = useState<boolean>(true);
-  const [simDiasLpPecunia, setSimDiasLpPecunia] = useState<number>(30);
 
   // Modal 1: Anotar Limite & Programação RH
   const limiteDialogRef = useRef<HTMLDialogElement | null>(null);
@@ -103,6 +105,7 @@ function FeriasLicencasContent() {
         setPortarias(json.portarias || []);
         setAlertas(json.alertas || []);
         setTables(json.tables || null);
+        setHistoricoEvolucoes(json.historicoEvolucoes || []);
         if (!selectedEmpId && emps.length > 0) {
           setSelectedEmpId(initialEmpParam || emps[0].id);
         }
@@ -256,15 +259,18 @@ function FeriasLicencasContent() {
     });
   }, [portarias, filtroTipoPortaria, buscaPortarias, empMap]);
 
-  // Simulador Financeiro (Aba 4)
-  const simulacaoFinanceira = useMemo(() => {
-    if (!selectedEmployee || !tables) return null;
-    return simularFinanceiroFeriasELicenca(selectedEmployee, tables, {
-      diasFeriasGozo: simDiasGozoFerias,
-      converterUmTercoFerias: simAbonoUmTerco,
-      diasLicencaPremioPecunia: simDiasLpPecunia,
+  function abrirDemonstrativoPdf(
+    empId: string,
+    opcoes?: { periodo?: PeriodoControleFeriasLicenca; portaria?: RegistroPortariaFeriasLicenca }
+  ) {
+    setSelectedEmpId(empId);
+    setPresetSimulador({
+      periodo: opcoes?.periodo,
+      portaria: opcoes?.portaria,
+      nonce: Date.now(),
     });
-  }, [selectedEmployee, tables, simDiasGozoFerias, simAbonoUmTerco, simDiasLpPecunia]);
+    setAba("simulador");
+  }
 
   // Handlers de Modais
   function abrirModalAnotarLimite(per: PeriodoControleFeriasLicenca) {
@@ -518,7 +524,7 @@ function FeriasLicencasContent() {
 
   return (
     <div>
-      <header className="page-header">
+      <header className="page-header no-print">
         <div>
           <h1 className="page-title">🏖️ Controle de Férias &amp; Licença-Prêmio (SAPL)</h1>
           <p className="page-subtitle">
@@ -555,7 +561,7 @@ function FeriasLicencasContent() {
 
       {feedback && (
         <div
-          className={`alert-banner ${feedback.tipo === "ok" ? "alert-emerald" : "alert-rose"}`}
+          className={`alert-banner no-print ${feedback.tipo === "ok" ? "alert-emerald" : "alert-rose"}`}
           role="status"
         >
           <strong>{feedback.tipo === "ok" ? "✅ Sucesso:" : "❌ Atenção:"}</strong> {feedback.texto}
@@ -563,7 +569,7 @@ function FeriasLicencasContent() {
       )}
 
       {/* KPIs */}
-      <div className="kpi-grid">
+      <div className="kpi-grid no-print">
         <div className="kpi-card">
           <div className="kpi-label">Alertas Críticos / Anti-Dobra</div>
           <div
@@ -608,7 +614,7 @@ function FeriasLicencasContent() {
 
       {/* Quadro-Resumo Legal LC 44/2014 */}
       <div
-        className="card"
+        className="card no-print"
         style={{
           marginBottom: "18px",
           background: "linear-gradient(135deg, #f8fbff 0%, #f0fdf4 100%)",
@@ -648,7 +654,7 @@ function FeriasLicencasContent() {
       </div>
 
       {/* Abas */}
-      <div className="tabs-bar" role="tablist" aria-label="Visões de Férias e Licença-Prêmio">
+      <div className="tabs-bar no-print" role="tablist" aria-label="Visões de Férias e Licença-Prêmio">
         <button
           type="button"
           role="tab"
@@ -687,7 +693,7 @@ function FeriasLicencasContent() {
           className={`tab-btn ${aba === "simulador" ? "active" : ""}`}
           onClick={() => setAba("simulador")}
         >
-          💰 Simulador Financeiro (+1/2 Férias &amp; Pecúnia)
+          📄 Simulador &amp; Demonstrativo PDF (Processo)
         </button>
       </div>
 
@@ -1270,6 +1276,16 @@ function FeriasLicencasContent() {
                                 <button
                                   type="button"
                                   className="btn btn-secondary btn-sm"
+                                  onClick={() =>
+                                    abrirDemonstrativoPdf(selectedEmployee.id, { periodo: per })
+                                  }
+                                  title="Abrir Demonstrativo e Memória de Cálculo em PDF"
+                                >
+                                  📄 PDF / Cálculo
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-sm"
                                   onClick={() => abrirModalAnotarLimite(per)}
                                 >
                                   ✏️ Anotar Limite
@@ -1417,6 +1433,15 @@ function FeriasLicencasContent() {
                           </td>
                           <td data-label="Ações" className="text-right">
                             <div style={{ display: "inline-flex", gap: "6px" }}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                onClick={() =>
+                                  abrirDemonstrativoPdf(pt.employeeId, { portaria: pt })
+                                }
+                              >
+                                📄 PDF
+                              </button>
                               <button
                                 type="button"
                                 className="btn btn-secondary btn-sm"
@@ -1594,13 +1619,24 @@ function FeriasLicencasContent() {
                           </div>
                         </td>
                         <td data-label="Ações" className="text-right">
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => abrirModalEditarPortaria(pt)}
-                          >
-                            Editar
-                          </button>
+                          <div style={{ display: "inline-flex", gap: "6px" }}>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                abrirDemonstrativoPdf(pt.employeeId, { portaria: pt })
+                              }
+                            >
+                              📄 PDF
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => abrirModalEditarPortaria(pt)}
+                            >
+                              Editar
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1612,134 +1648,19 @@ function FeriasLicencasContent() {
         )}
       </div>
 
-      {/* ABA 4: SIMULADOR FINANCEIRO DE FÉRIAS (+1/2 ART. 63) & PECÚNIA LICENÇA-PRÊMIO (ART. 110) */}
+      {/* ABA 4: SIMULADOR & DEMONSTRATIVO OFICIAL EM PDF PARA O PROCESSO DE FÉRIAS / LICENÇA-PRÊMIO */}
       <div role="tabpanel" aria-labelledby="tab-fl-simulador" hidden={aba !== "simulador"}>
-        {aba === "simulador" && selectedEmployee && simulacaoFinanceira && (
-          <div className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="card-title">
-                  💰 Simulador Financeiro de Férias (Adicional de 1/2 — Art. 63) &amp; Pecúnia de Licença-Prêmio (Art. 110)
-                </h2>
-                <p className="card-subtitle">
-                  Simulação centesimal para conferência com o sistema IPM antes da emissão da portaria e lançamento na folha mensal.
-                </p>
-              </div>
-            </div>
-
-            <div className="card-body" style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="sim-emp">Servidor</label>
-                  <select
-                    id="sim-emp"
-                    value={selectedEmployee.id}
-                    onChange={(e) => setSelectedEmpId(e.target.value)}
-                  >
-                    {employees.map((e) => (
-                      <option key={e.id} value={e.id}>
-                        {e.nome} ({e.regime === "ESTATUTARIO" ? "Efetivo" : "Comissionado"})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor="sim-dias-ferias">Dias de Gozo de Férias no Ato</label>
-                  <input
-                    id="sim-dias-ferias"
-                    type="number"
-                    min={0}
-                    max={simAbonoUmTerco ? 20 : 30}
-                    value={simDiasGozoFerias}
-                    onChange={(e) => setSimDiasGozoFerias(Number(e.target.value || 0))}
-                  />
-                  <span className="field-hint">
-                    Máx. {simAbonoUmTerco ? "20 dias (com 10d em pecúnia)" : "30 dias"}.
-                  </span>
-                </div>
-
-                <div className="field" style={{ justifyContent: "center" }}>
-                  <label className="checkbox-row" style={{ marginTop: "18px" }}>
-                    <input
-                      type="checkbox"
-                      checked={simAbonoUmTerco}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setSimAbonoUmTerco(checked);
-                        if (checked && simDiasGozoFerias > 20) setSimDiasGozoFerias(20);
-                        if (!checked && simDiasGozoFerias === 20) setSimDiasGozoFerias(30);
-                      }}
-                    />
-                    Converter 1/3 (10 dias) em Abono Pecuniário (Art. 60 §1º)
-                  </label>
-                </div>
-
-                {selectedEmployee.regime === "ESTATUTARIO" && (
-                  <div className="field">
-                    <label htmlFor="sim-dias-lp">Pecúnia Licença-Prêmio (Art. 110 — até 30d)</label>
-                    <input
-                      id="sim-dias-lp"
-                      type="number"
-                      min={0}
-                      max={30}
-                      value={simDiasLpPecunia}
-                      onChange={(e) => setSimDiasLpPecunia(Number(e.target.value || 0))}
-                    />
-                    <span className="field-hint">Conversão máxima de 1/3 (30 dias) por quinquênio.</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="kpi-grid">
-                <div className="kpi-card">
-                  <div className="kpi-label">Remuneração Base Permanente</div>
-                  <div className="kpi-value">{formatCurrency(simulacaoFinanceira.remuneracaoBaseMensal)}</div>
-                  <div className="kpi-meta">Vencimento + Anuênio + Capacitação/Formações + FG</div>
-                </div>
-
-                <div className="kpi-card">
-                  <div className="kpi-label">Adicional de 1/2 de Férias (Art. 63)</div>
-                  <div className="kpi-value" style={{ color: "var(--brand-700)" }}>
-                    {formatCurrency(simulacaoFinanceira.valorAdicionalMeioFerias)}
-                  </div>
-                  <div className="kpi-meta">
-                    50% proporcional a{" "}
-                    {simulacaoFinanceira.diasFeriasGozo + simulacaoFinanceira.diasFeriasAbonoPecuniario} dias
-                  </div>
-                </div>
-
-                <div className="kpi-card">
-                  <div className="kpi-label">Abono Pecuniário 1/3 (Art. 60 §1º)</div>
-                  <div className="kpi-value" style={{ color: "var(--emerald-700)" }}>
-                    {formatCurrency(simulacaoFinanceira.valorAbonoPecuniarioFerias)}
-                  </div>
-                  <div className="kpi-meta">
-                    {simulacaoFinanceira.diasFeriasAbonoPecuniario} dias indenizados (verba isenta)
-                  </div>
-                </div>
-
-                <div className="kpi-card">
-                  <div className="kpi-label">
-                    {selectedEmployee.regime === "ESTATUTARIO"
-                      ? `Pecúnia Lic.-Prêmio (${simulacaoFinanceira.diasLicencaPremioPecunia}d — Art. 110)`
-                      : "Total Extra Bruto nas Férias"}
-                  </div>
-                  <div className="kpi-value" style={{ color: "var(--emerald-700)" }}>
-                    {selectedEmployee.regime === "ESTATUTARIO"
-                      ? formatCurrency(simulacaoFinanceira.valorIndenizacaoLicencaPremio)
-                      : formatCurrency(simulacaoFinanceira.totalExtraBrutoFerias)}
-                  </div>
-                  <div className="kpi-meta">
-                    Total Férias (1/2 + Abono):{" "}
-                    <strong className="mono">
-                      {formatCurrency(simulacaoFinanceira.totalExtraBrutoFerias)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        {aba === "simulador" && selectedEmployee && tables && (
+          <SimuladorDemonstrativoFerias
+            employees={employees}
+            selectedEmployee={selectedEmployee}
+            onSelectEmployee={setSelectedEmpId}
+            periodos={periodos}
+            portarias={portarias}
+            tables={tables}
+            historicoEvolucoes={historicoEvolucoes}
+            presetRequest={presetSimulador}
+          />
         )}
       </div>
 

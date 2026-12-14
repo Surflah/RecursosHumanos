@@ -2117,6 +2117,7 @@ export function getPainelFeriasLicencas(employeeId?: string) {
   const portarias = listPortariasFeriasLicencas(employeeId);
   const alertas = gerarAlertasFeriasLicencas(employees, listPeriodosFeriasLicencas());
   const tables = getPayrollContextTables();
+  const historicoEvolucoes = listHistoricoEvolucoes(employeeId);
 
   return {
     employees,
@@ -2124,5 +2125,6 @@ export function getPainelFeriasLicencas(employeeId?: string) {
     portarias,
     alertas,
     tables,
+    historicoEvolucoes,
   };
 }
