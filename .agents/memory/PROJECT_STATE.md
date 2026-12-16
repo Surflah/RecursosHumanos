@@ -6,7 +6,7 @@
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`
 - **Repositório GitHub**: `https://github.com/Surflah/RecursosHumanos`
-- **Portal Central**: Card `RH • FOLHA` ativo em `https://sistemas.camaraitapoa.sc.gov.br/`
+- **Portal Central**: Card `RH • FOLHA` ativo em `https://sistemas.camaraitapoa.sc.gov.br/` (protegido pelo Portal Unificado SSO `sistemas.service` na porta `3011` com acesso em modo `VIEWER` somente leitura nos 9 sistemas)
 - **VPS**: `ticamitp@177.153.60.71` • `/var/www/recursoshumanos` • Porta `3010` • `recursoshumanos.service`
 
 ## Módulos Entregues e Ativos
