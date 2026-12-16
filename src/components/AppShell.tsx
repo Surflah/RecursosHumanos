@@ -91,7 +91,19 @@ export default function AppShell({ user, children }: AppShellProps) {
         </div>
       </aside>
 
-      <main className="main-area">{children}</main>
+      <main className="main-area">
+        {user.role === "VIEWER" && (
+          <div
+            className="alert-banner alert-amber no-print"
+            role="status"
+            style={{ marginBottom: "14px" }}
+          >
+            <strong>👁️ Modo Demonstração (Somente Visualização — Portal Central):</strong>{" "}
+            consultas e emissão de PDFs estão liberadas; alterações e gravações estão desabilitadas.
+          </div>
+        )}
+        {children}
+      </main>
     </div>
   );
 }
