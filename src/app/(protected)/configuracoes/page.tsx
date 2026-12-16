@@ -359,11 +359,14 @@ export default function ConfiguracoesPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="cfg-cap-teto">Teto Máximo Capacitação (%)</label>
+                <label htmlFor="cfg-cap-teto">
+                  Teto Capacitação (% — 0 = Sem Teto Acumulado, Art. 23 Res. 07/2014)
+                </label>
                 <input
                   id="cfg-cap-teto"
                   type="number"
                   step="1"
+                  min={0}
                   value={config.capacitacaoTetoPct}
                   onChange={(e) =>
                     setConfig({ ...config, capacitacaoTetoPct: Number(e.target.value) })

@@ -507,7 +507,10 @@ export function calcularHoleriteServidor(
     employee.capacitacaoPct > 0 &&
     !excluidos.has("26")
   ) {
-    const pctCap = Math.min(employee.capacitacaoPct, config.capacitacaoTetoPct);
+    const pctCap =
+      config.capacitacaoTetoPct > 0
+        ? Math.min(employee.capacitacaoPct, config.capacitacaoTetoPct)
+        : employee.capacitacaoPct;
     const valCap = round2(valorPadraoCap * (pctCap / 100) * fatorTrabalhado);
     if (valCap > 0) {
       linhas.push({
@@ -523,19 +526,19 @@ export function calcularHoleriteServidor(
     }
   }
 
-  // 4. Adicionais de Formação Acadêmica (Cód. 27, 121, 980, 981, 982, 983 — sobre Padrão 7)
+  // 4. Adicionais de Formação Acadêmica (Cód. 27, 121, 980, 981, 982, 983 — sobre Padrão 7, respeitando limites Art. 22 §4º, III)
   if (employee.regime === "ESTATUTARIO") {
     const formacoes: { cod: string; desc: string; pct: number }[] = [
-      { cod: "27", desc: "Adic Formacao Tecnico", pct: employee.formacaoTecnicoPct },
+      { cod: "27", desc: "Adic Formacao Tecnico", pct: Math.min(employee.formacaoTecnicoPct, 3) },
       {
         cod: "121",
         desc: "Adicional Formacao Ensino Medio",
-        pct: employee.formacaoEnsinoMedioPct,
+        pct: Math.min(employee.formacaoEnsinoMedioPct, 3),
       },
-      { cod: "980", desc: "Adic Formacao Graduacao", pct: employee.formacaoGraduacaoPct },
-      { cod: "981", desc: "Adic Formacao Pos Graduacao", pct: employee.formacaoPosPct },
-      { cod: "982", desc: "Adic Formacao Mestrado", pct: employee.formacaoMestradoPct },
-      { cod: "983", desc: "Adic Formacao Doutorado", pct: employee.formacaoDoutoradoPct },
+      { cod: "980", desc: "Adic Formacao Graduacao", pct: Math.min(employee.formacaoGraduacaoPct, 16) },
+      { cod: "981", desc: "Adic Formacao Pos Graduacao", pct: Math.min(employee.formacaoPosPct, 36) },
+      { cod: "982", desc: "Adic Formacao Mestrado", pct: Math.min(employee.formacaoMestradoPct, 16) },
+      { cod: "983", desc: "Adic Formacao Doutorado", pct: Math.min(employee.formacaoDoutoradoPct, 20) },
     ];
 
     for (const f of formacoes) {
@@ -631,17 +634,20 @@ export function calcularHoleriteServidor(
     !excluidos.has("1081")
   ) {
     const pctAnu = Math.min(anuenioPctEfetivo, config.anuenioTetoPct);
-    const pctCap = Math.min(employee.capacitacaoPct, config.capacitacaoTetoPct);
+    const pctCap =
+      config.capacitacaoTetoPct > 0
+        ? Math.min(employee.capacitacaoPct, config.capacitacaoTetoPct)
+        : employee.capacitacaoPct;
     const somaPermanenteCheia =
       vencimentoCheio +
       round2(vencimentoCheio * (pctAnu / 100)) +
       round2(valorPadraoCap * (pctCap / 100)) +
-      round2(valorPadraoForm * (employee.formacaoTecnicoPct / 100)) +
-      round2(valorPadraoForm * (employee.formacaoEnsinoMedioPct / 100)) +
-      round2(valorPadraoForm * (employee.formacaoGraduacaoPct / 100)) +
-      round2(valorPadraoForm * (employee.formacaoPosPct / 100)) +
-      round2(valorPadraoForm * (employee.formacaoMestradoPct / 100)) +
-      round2(valorPadraoForm * (employee.formacaoDoutoradoPct / 100));
+      round2(valorPadraoForm * (Math.min(employee.formacaoTecnicoPct, 3) / 100)) +
+      round2(valorPadraoForm * (Math.min(employee.formacaoEnsinoMedioPct, 3) / 100)) +
+      round2(valorPadraoForm * (Math.min(employee.formacaoGraduacaoPct, 16) / 100)) +
+      round2(valorPadraoForm * (Math.min(employee.formacaoPosPct, 36) / 100)) +
+      round2(valorPadraoForm * (Math.min(employee.formacaoMestradoPct, 16) / 100)) +
+      round2(valorPadraoForm * (Math.min(employee.formacaoDoutoradoPct, 20) / 100));
 
     const valAuxDoenca = round2(
       somaPermanenteCheia * (lanc.horasAuxilioDoencaArt118 / horasPadrao)

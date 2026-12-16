@@ -174,8 +174,9 @@ export function ParecerContabilDocumentView({
         <p style={{ margin: 0 }}>
           <strong>1.</strong> O impacto orçamentário-financeiro para suprir o aumento das despesas
           relativas à concessão de adicionais sobre a remuneração dos servidores efetivos, referente aos
-          cursos de capacitações e titulações deferidos (respeitados os limites individuais do art. 22 da
-          Resolução Legislativa nº 07/2014), estimado no valor anualizado de{" "}
+          cursos de capacitações e titulações deferidos (observadas as regras e os limites de acumulação
+          de formação acadêmica do art. 22, § 4º, e o disposto no art. 23 da Resolução Legislativa nº
+          07/2014), estimado no valor anualizado de{" "}
           <strong>{formatCurrency(resultado.impactoAnualCatFolha)}</strong>, auferirá um aumento de{" "}
           <strong>{fmtPct(resultado.pctImpactoCatSobreFolhaAnoBase)}</strong> sobre os gastos com folha de
           pagamento realizados no exercício de {anoBase}, no valor de{" "}
@@ -295,22 +296,37 @@ export function ParecerContabilDocumentView({
         Câmara Municipal de Itapoá (SC), {formatarDataExtensoPtBr(parametros.dataEmissao)}.
       </div>
 
-      <div style={{ marginTop: "36px", textAlign: "center" }}>
+      <div style={{ marginTop: "42px", textAlign: "center" }}>
         <div
           style={{
             display: "inline-block",
-            minWidth: "300px",
+            minWidth: "320px",
             borderTop: "1px solid #1e293b",
             paddingTop: "6px",
           }}
         >
-          <div style={{ fontWeight: 800, fontSize: "13px" }}>{parametros.signatarioNome}</div>
-          {parametros.signatarioRegistro && (
-            <div style={{ fontSize: "11.5px", fontWeight: 700, color: "#334155" }}>
-              {parametros.signatarioRegistro}
-            </div>
+          {parametros.signatarioNome.trim() ? (
+            <>
+              <div style={{ fontWeight: 800, fontSize: "13px" }}>{parametros.signatarioNome}</div>
+              {parametros.signatarioRegistro.trim() && (
+                <div style={{ fontSize: "11.5px", fontWeight: 700, color: "#334155" }}>
+                  {parametros.signatarioRegistro}
+                </div>
+              )}
+              {parametros.signatarioCargo.trim() && (
+                <div style={{ fontSize: "11px", color: "#475569" }}>{parametros.signatarioCargo}</div>
+              )}
+            </>
+          ) : (
+            <>
+              <div style={{ fontWeight: 700, fontSize: "12px", color: "#1e293b" }}>
+                {parametros.signatarioCargo.trim() || "Contador(a) Responsável"}
+              </div>
+              <div style={{ fontSize: "11px", color: "#475569", marginTop: "2px" }}>
+                {parametros.signatarioRegistro.trim() || "CRC: ____________________________"}
+              </div>
+            </>
           )}
-          <div style={{ fontSize: "11px", color: "#475569" }}>{parametros.signatarioCargo}</div>
         </div>
       </div>
 
@@ -431,7 +447,7 @@ export function ParecerContabilDocumentView({
                     {cat.quantidadeManutencaoTeto > 0 && (
                       <span style={{ fontSize: "10.5px", color: "#64748b", fontWeight: 500 }}>
                         {" "}
-                        (+{cat.quantidadeManutencaoTeto} homologação[ões] de manutenção no teto de 25% — R$ 0,00 novo)
+                        (+{cat.quantidadeManutencaoTeto} pedido[s] limitado[s] pelo teto de formação do Art. 22 §4º — R$ 0,00 novo)
                       </span>
                     )}
                   </td>
@@ -513,8 +529,8 @@ export function ParecerContabilDocumentView({
                     {l.item.tipo === "RESERVA_DIREITO_FUTURO" ? (
                       <span style={{ fontSize: "10px", color: "#64748b" }}>Após conclusão</span>
                     ) : l.atingiuOuMantemTetoSemAumento ? (
-                      <span title="Mantém teto legal de 25% (§3º Art. 22)">
-                        {l.percentualAtual}% → {l.percentualNovoComTeto}% (Teto)
+                      <span title={l.motivoBloqueioLimite || "Limite legal atingido (Art. 22 §4º Res. 07/2014)"}>
+                        {l.percentualAtual}% → {l.percentualNovoComTeto}% (Limite)
                       </span>
                     ) : (
                       <strong>
@@ -881,7 +897,9 @@ export function ParecerContabilDocumentView({
             Parecer Contábil Legislativo nº {parametros.numeroParecer} — Câmara Municipal de Itapoá/SC
           </span>
           <span>
-            Emitido por {parametros.signatarioNome} em {formatarDataExtensoPtBr(parametros.dataEmissao)}
+            {parametros.signatarioNome.trim()
+              ? `Emitido por ${parametros.signatarioNome} em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`
+              : `Emitido em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`}
           </span>
         </footer>
       </div>

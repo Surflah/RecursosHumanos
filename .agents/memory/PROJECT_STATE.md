@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
 - **Última Atualização**: 2026-12-16
-- **Fase Atual**: **Em Produção v1.5 (Parecer Contábil & Financeiro LRF/CAT + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil` — pré-preenchido com Atas 04, 05 e 06/2026, controle automático dos tetos do Art. 22 Res. 07/2014, limites LRF 6% RCL e CRFB 70% Duodécimo e emissão PDF A4 c/ Anexos I, II e III)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
+- **Fase Atual**: **Em Produção v1.6 (Parecer Contábil & Financeiro LRF/CAT alinhado integralmente à Resolução nº 07/2014 + Assinatura Contábil Editável/Em Branco + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil` — pré-preenchido com Atas 04, 05 e 06/2026, Capacitação `+2%/ano` sem teto acumulado [Art. 23] + Formações Acadêmicas com limites estritos de cursos/% [Art. 22 §4º I–V], Anuênio 35% e Progressão 73,84%, limites LRF 6% RCL e CRFB 70% Duodécimo e emissão PDF A4 c/ assinatura do contador em branco)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`

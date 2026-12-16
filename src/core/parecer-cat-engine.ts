@@ -12,77 +12,162 @@ export interface MetaTipoCat {
   labelCurto: string;
   labelParecerAnexo: string;
   percentualPadrao: number;
-  tetoMaximoPct: number;
+  percentualIndireta: number | null;
+  tetoMaximoPct: number | null; // null = sem limite acumulado na carreira (Art. 22 §3º e Art. 23 Res. 07/2014)
+  maxCursosCarreira: number | null; // Art. 22 §4º, III: 1 p/ Classes A, B, E e F; 2 p/ Classe C; 3 p/ Classe D
+  maxConcessoesPorAno: number | null; // Art. 22 §3º (1 capacitação/ano) e §4º, IV (1 especialização Classe D/ano)
+  exigePosEstagioProbatorio: boolean; // Art. 22 §4º, V (Classes E e F somente após estágio probatório)
+  regraLimiteLegal: string;
   geraImpactoImediato: boolean;
 }
 
 export function obterCatalogoTiposCat(config: ConfiguracaoGeralFolha): Record<TipoSolicitacaoCat, MetaTipoCat> {
+  const tetoCap = config.capacitacaoTetoPct > 0 ? config.capacitacaoTetoPct : null;
   return {
     CAPACITACAO: {
       tipo: "CAPACITACAO",
-      labelCurto: "Adicional de Capacitação (+2% / 80h)",
+      labelCurto: "Adicional de Capacitação (+2% / mín. 80h)",
       labelParecerAnexo: "Novas capacitações - 2%*",
       percentualPadrao: config.capacitacaoPctPorCurso || 2,
-      tetoMaximoPct: config.capacitacaoTetoPct || 25,
+      percentualIndireta: null,
+      tetoMaximoPct: tetoCap,
+      maxCursosCarreira: null,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal:
+        tetoCap !== null
+          ? `Teto parametrizado ${tetoCap}% • máx. 1 concessão/ano`
+          : "Sem limite acumulado na carreira (Art. 23) • máx. 1 concessão anual (+2% / 80h, Art. 22 §3º)",
       geraImpactoImediato: true,
     },
     ENSINO_MEDIO: {
       tipo: "ENSINO_MEDIO",
-      labelCurto: "Formação — Ensino Médio (+3%)",
+      labelCurto: "Formação Classe A — Ensino Médio (+3%)",
       labelParecerAnexo: "Novo ensino médio - 3%*",
       percentualPadrao: config.formacaoEnsinoMedioDiretaPct || 3,
-      tetoMaximoPct: 3,
+      percentualIndireta: config.formacaoEnsinoMedioIndiretaPct || 3,
+      tetoMaximoPct: 3, // Máx. 1 curso (Art. 22 §4º, III)
+      maxCursosCarreira: 1,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal: "Máx. 1 curso / teto 3% (Art. 22 §4º, I e III — exceto requisito do cargo)",
       geraImpactoImediato: true,
     },
     TECNICO: {
       tipo: "TECNICO",
-      labelCurto: "Formação — Curso Técnico (+3%)",
+      labelCurto: "Formação Classe B — Curso Técnico (+3% dir. / +1% ind.)",
       labelParecerAnexo: "Novos técnicos - 3%*",
       percentualPadrao: config.formacaoTecnicoDiretaPct || 3,
-      tetoMaximoPct: 3,
+      percentualIndireta: config.formacaoTecnicoIndiretaPct || 1,
+      tetoMaximoPct: 3, // Máx. 1 curso (Art. 22 §4º, III)
+      maxCursosCarreira: 1,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal: "Máx. 1 curso — 3% área direta ou 1% indireta (Art. 22 §4º, III)",
       geraImpactoImediato: true,
     },
     GRADUACAO: {
       tipo: "GRADUACAO",
-      labelCurto: "Formação — Graduação (+8%)",
+      labelCurto: "Formação Classe C — Graduação (+8% dir. / +3% ind.)",
       labelParecerAnexo: "Novas graduações - 8%*",
       percentualPadrao: config.formacaoGraduacaoDiretaPct || 8,
-      tetoMaximoPct: 16, // Máx. 2 cursos (Art. 22 §4º Classe C)
+      percentualIndireta: config.formacaoGraduacaoIndiretaPct || 3,
+      tetoMaximoPct: 16, // Máx. 2 cursos (Art. 22 §4º, I e III)
+      maxCursosCarreira: 2,
+      maxConcessoesPorAno: 2,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal: "Máx. 2 cursos / teto 16% (Art. 22 §4º, I e III — exceto requisito do cargo)",
       geraImpactoImediato: true,
     },
     POS_GRADUACAO: {
       tipo: "POS_GRADUACAO",
-      labelCurto: "Titulação — Especialização / Pós (+12%)",
+      labelCurto: "Titulação Classe D — Especialização / Pós (+12% dir. / +3% ind.)",
       labelParecerAnexo: "Novas especializações - 12%*",
       percentualPadrao: config.formacaoPosDiretaPct || 12,
-      tetoMaximoPct: 36, // Máx. 3 cursos (Art. 22 §4º Classe D)
+      percentualIndireta: config.formacaoPosIndiretaPct || 3,
+      tetoMaximoPct: 36, // Máx. 3 cursos e máx. 1/ano (Art. 22 §4º, III e IV)
+      maxCursosCarreira: 3,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal: "Máx. 3 cursos / teto 36% e máx. 1 curso por ano (Art. 22 §4º, III e IV)",
       geraImpactoImediato: true,
     },
     MESTRADO: {
       tipo: "MESTRADO",
-      labelCurto: "Titulação — Mestrado (+16%)",
+      labelCurto: "Titulação Classe E — Mestrado (+16% dir. / +3% ind.)",
       labelParecerAnexo: "Novos mestrados - 16%*",
       percentualPadrao: config.formacaoMestradoDiretaPct || 16,
-      tetoMaximoPct: 16, // Máx. 1 curso (Art. 22 §4º Classe E)
+      percentualIndireta: config.formacaoMestradoIndiretaPct || 3,
+      tetoMaximoPct: 16, // Máx. 1 curso, pós-estágio probatório (Art. 22 §4º, III e V)
+      maxCursosCarreira: 1,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: true,
+      regraLimiteLegal: "Máx. 1 curso / teto 16% • somente após estágio probatório (Art. 22 §4º, III e V)",
       geraImpactoImediato: true,
     },
     DOUTORADO: {
       tipo: "DOUTORADO",
-      labelCurto: "Titulação — Doutorado (+20%)",
+      labelCurto: "Titulação Classe F — Doutorado (+20% dir. / +3% ind.)",
       labelParecerAnexo: "Novos doutorados - 20%*",
       percentualPadrao: config.formacaoDoutoradoDiretaPct || 20,
-      tetoMaximoPct: 20, // Máx. 1 curso (Art. 22 §4º Classe F)
+      percentualIndireta: config.formacaoDoutoradoIndiretaPct || 3,
+      tetoMaximoPct: 20, // Máx. 1 curso, pós-estágio probatório (Art. 22 §4º, III e V)
+      maxCursosCarreira: 1,
+      maxConcessoesPorAno: 1,
+      exigePosEstagioProbatorio: true,
+      regraLimiteLegal: "Máx. 1 curso / teto 20% • somente após estágio probatório (Art. 22 §4º, III e V)",
       geraImpactoImediato: true,
     },
     RESERVA_DIREITO_FUTURO: {
       tipo: "RESERVA_DIREITO_FUTURO",
-      labelCurto: "Reserva de Direito (Formação em Andamento — após conclusão)",
+      labelCurto: "Reserva de Direito (Formação em Andamento — Art. 22 §5º, IV)",
       labelParecerAnexo: "Reserva de direito futuro (sem impacto imediato)",
       percentualPadrao: 0,
+      percentualIndireta: null,
       tetoMaximoPct: 0,
+      maxCursosCarreira: null,
+      maxConcessoesPorAno: null,
+      exigePosEstagioProbatorio: false,
+      regraLimiteLegal: "Reserva de direito após conclusão do 1º ano (Art. 22 §5º, IV — pago após concluir)",
       geraImpactoImediato: false,
     },
   };
+}
+
+/**
+ * Estima a quantidade de cursos de formação acadêmica já acumulados pelo servidor
+ * em determinada classe (Art. 22, § 4º, inciso III da Resolução nº 07/2014),
+ * contemplando combinações de cursos de área direta e indireta (3% ou 1%).
+ */
+export function estimarCursosFormacaoAcumulados(
+  tipo: TipoSolicitacaoCat,
+  percentualAcumulado: number
+): number {
+  const pct = round2(Math.max(0, percentualAcumulado));
+  if (pct <= 0) return 0;
+
+  switch (tipo) {
+    case "ENSINO_MEDIO":
+    case "TECNICO":
+    case "MESTRADO":
+    case "DOUTORADO":
+      // Classes A, B, E e F permitem no máximo 1 curso (qualquer percentual > 0 já representa 1 curso)
+      return 1;
+    case "GRADUACAO": {
+      // Classe C (máx. 2 cursos): combinações possíveis de 8% (direta) e 3% (indireta)
+      if (pct >= 16 || pct === 11 || pct === 6) return 2;
+      if (pct > 8) return 2;
+      return 1;
+    }
+    case "POS_GRADUACAO": {
+      // Classe D (máx. 3 cursos): combinações possíveis de 12% (direta) e 3% (indireta)
+      if (pct >= 36 || pct === 27 || pct === 18 || pct === 9 || pct > 24) return 3;
+      if (pct === 24 || pct === 15 || pct === 6 || pct > 12) return 2;
+      return 1;
+    }
+    default:
+      return 0;
+  }
 }
 
 export function obterPercentualAtualDoServidorPorTipo(
@@ -116,11 +201,16 @@ export interface LinhaItemCalculadoCat {
   nomeServidor: string;
   cargoServidor: string;
   tipoLabel: string;
-  tetoLegalPct: number;
+  tetoLegalPct: number | null;
+  maxCursosCarreira: number | null;
+  regraLimiteLegal: string;
   percentualAtual: number;
   percentualNovoComTeto: number;
   acrescimoEfetivoPct: number;
   atingiuOuMantemTetoSemAumento: boolean;
+  atingiuTetoMaximoAposPedido: boolean;
+  motivoBloqueioLimite: string | null;
+  alertaRegraLegal: string | null;
   consideradoNaEstimativaFinanceira: boolean;
   impactoMensalInicial: number;
   impactoMensalPosRevisao: number;
@@ -154,7 +244,7 @@ export interface ResultadoParecerContabilCat {
   qtdEmDiligencia: number;
   qtdIndeferidos: number;
   qtdComImpactoFinanceiroNovo: number;
-  qtdManutencaoTeto25: number;
+  qtdLimitadosPeloTetoLegal: number;
   qtdReservaDireitoFuturo: number;
 
   impactoMensalInicialCat: number;
@@ -252,15 +342,19 @@ export function calcularParecerContabilCat(
   const fatorAnualizacao =
     mesesAntesRevisao * 1 + (mesesPosRevisao + 1 + fatorFeriasAplicado) * fatorRga1;
 
-  // Controla evolução acumulada por (employeeId + tipo) dentro do mesmo processo p/ respeitar rigorosamente o teto legal
+  // Controla evolução acumulada, nº de cursos na carreira e nº de concessões no ano por (employeeId + tipo)
   const pctAcumuladoPorServidorTipo = new Map<string, number>();
+  const cursosCarreiraPorServidorTipo = new Map<string, number>();
+  const concessoesNoAnoPorServidorTipo = new Map<string, number>();
+  const anoVigenciaRef = Number(parametros.anoImpacto1 || parametros.anoBaseRealizado + 1);
+  const dataInicioVigenciaMs = Date.UTC(anoVigenciaRef, 0, 1);
 
   const linhasItens: LinhaItemCalculadoCat[] = [];
   let qtdDeferidos = 0;
   let qtdEmDiligencia = 0;
   let qtdIndeferidos = 0;
   let qtdComImpactoFinanceiroNovo = 0;
-  let qtdManutencaoTeto25 = 0;
+  let qtdLimitadosPeloTetoLegal = 0;
   let qtdReservaDireitoFuturo = 0;
 
   for (const item of itens) {
@@ -283,21 +377,83 @@ export function calcularParecerContabilCat(
         ? pctAcumuladoPorServidorTipo.get(chaveAcum)!
         : obterPercentualAtualDoServidorPorTipo(emp, item.tipo);
 
+    const cursosJaAcumulados = cursosCarreiraPorServidorTipo.has(chaveAcum)
+      ? cursosCarreiraPorServidorTipo.get(chaveAcum)!
+      : estimarCursosFormacaoAcumulados(item.tipo, pctBaseServidor);
+
+    const concessoesJaNoAno = concessoesNoAnoPorServidorTipo.get(chaveAcum) || 0;
+
     let pctNovo = pctBaseServidor;
     let acrescimoEfetivoPct = 0;
     let atingiuOuMantemTetoSemAumento = false;
+    let atingiuTetoMaximoAposPedido = false;
+    let motivoBloqueioLimite: string | null = null;
+    let alertaRegraLegal: string | null = null;
+
+    // Alerta Art. 22, § 4º, V: Mestrado (Classe E) e Doutorado (Classe F) somente após conclusão do estágio probatório (3 anos)
+    if (meta.exigePosEstagioProbatorio && emp?.dataAdmissao) {
+      const admParts = emp.dataAdmissao.split("-").map(Number);
+      if (admParts.length === 3 && !Number.isNaN(admParts[0])) {
+        const fimProbatorioMs = Date.UTC(admParts[0] + 3, admParts[1] - 1, admParts[2]);
+        if (fimProbatorioMs > dataInicioVigenciaMs) {
+          alertaRegraLegal =
+            "Atenção Art. 22, § 4º, V: Mestrado e Doutorado só podem ser concedidos após conclusão e aprovação no estágio probatório (salvo reserva do § 5º, IV).";
+        }
+      }
+    }
 
     if (!meta.geraImpactoImediato) {
       if (entraNoCalculo) qtdReservaDireitoFuturo++;
     } else if (entraNoCalculo) {
-      const solicitado = Number(item.percentualSolicitado ?? meta.percentualPadrao);
-      pctNovo = Math.min(meta.tetoMaximoPct, round2(pctBaseServidor + solicitado));
-      acrescimoEfetivoPct = Math.max(0, round2(pctNovo - pctBaseServidor));
+      const solicitado = Math.max(0, Number(item.percentualSolicitado ?? meta.percentualPadrao));
+
+      // 1) Verifica limite anual por exercício (Art. 22 §3º p/ Capacitação e Art. 22 §4º, IV p/ Especialização Classe D)
+      if (meta.maxConcessoesPorAno !== null && concessoesJaNoAno >= meta.maxConcessoesPorAno) {
+        pctNovo = pctBaseServidor;
+        acrescimoEfetivoPct = 0;
+        atingiuOuMantemTetoSemAumento = solicitado > 0;
+        motivoBloqueioLimite =
+          item.tipo === "POS_GRADUACAO"
+            ? "Limite anual atingido: máx. 1 curso de Especialização (Classe D) por ano (Art. 22, § 4º, IV)."
+            : item.tipo === "CAPACITACAO"
+            ? "Limite anual atingido: máx. 1 adicional anual de Capacitação (+2%) por exercício (Art. 22, § 3º)."
+            : `Limite de ${meta.maxConcessoesPorAno} curso(s) atingido (Art. 22, § 4º, III).`;
+      }
+      // 2) Verifica limite de quantidade de cursos na carreira para Formações Acadêmicas (Art. 22, § 4º, III)
+      else if (meta.maxCursosCarreira !== null && cursosJaAcumulados >= meta.maxCursosCarreira) {
+        pctNovo = pctBaseServidor;
+        acrescimoEfetivoPct = 0;
+        atingiuOuMantemTetoSemAumento = solicitado > 0;
+        motivoBloqueioLimite = `Limite máximo da carreira já atingido: ${meta.maxCursosCarreira} curso(s) permitido(s) nesta classe (Art. 22, § 4º, III).`;
+      }
+      // 3) Aplica teto percentual acumulado quando previsto em lei (Formações Acadêmicas) ou soma livremente (Capacitação Art. 23)
+      else {
+        pctNovo =
+          meta.tetoMaximoPct !== null
+            ? Math.min(meta.tetoMaximoPct, round2(pctBaseServidor + solicitado))
+            : round2(pctBaseServidor + solicitado);
+        acrescimoEfetivoPct = Math.max(0, round2(pctNovo - pctBaseServidor));
+
+        if (acrescimoEfetivoPct === 0 && solicitado > 0) {
+          atingiuOuMantemTetoSemAumento = true;
+          motivoBloqueioLimite = `Teto máximo de ${meta.tetoMaximoPct}% já atingido (Art. 22, § 4º, III).`;
+        } else if (acrescimoEfetivoPct > 0) {
+          cursosCarreiraPorServidorTipo.set(chaveAcum, cursosJaAcumulados + 1);
+          concessoesNoAnoPorServidorTipo.set(chaveAcum, concessoesJaNoAno + 1);
+          const novosCursos = cursosJaAcumulados + 1;
+          if (
+            (meta.tetoMaximoPct !== null && pctNovo >= meta.tetoMaximoPct) ||
+            (meta.maxCursosCarreira !== null && novosCursos >= meta.maxCursosCarreira)
+          ) {
+            atingiuTetoMaximoAposPedido = true;
+          }
+        }
+      }
+
       pctAcumuladoPorServidorTipo.set(chaveAcum, pctNovo);
 
-      if (acrescimoEfetivoPct === 0 && solicitado > 0) {
-        atingiuOuMantemTetoSemAumento = true;
-        qtdManutencaoTeto25++;
+      if (atingiuOuMantemTetoSemAumento) {
+        qtdLimitadosPeloTetoLegal++;
       } else if (acrescimoEfetivoPct > 0) {
         qtdComImpactoFinanceiroNovo++;
       }
@@ -318,10 +474,15 @@ export function calcularParecerContabilCat(
       cargoServidor: emp?.cargo || "Servidor Efetivo",
       tipoLabel: meta.labelCurto,
       tetoLegalPct: meta.tetoMaximoPct,
+      maxCursosCarreira: meta.maxCursosCarreira,
+      regraLimiteLegal: meta.regraLimiteLegal,
       percentualAtual: pctBaseServidor,
       percentualNovoComTeto: pctNovo,
       acrescimoEfetivoPct,
       atingiuOuMantemTetoSemAumento,
+      atingiuTetoMaximoAposPedido,
+      motivoBloqueioLimite,
+      alertaRegraLegal,
       consideradoNaEstimativaFinanceira: entraNoCalculo && acrescimoEfetivoPct > 0,
       impactoMensalInicial,
       impactoMensalPosRevisao,
@@ -535,7 +696,7 @@ export function calcularParecerContabilCat(
     qtdEmDiligencia,
     qtdIndeferidos,
     qtdComImpactoFinanceiroNovo,
-    qtdManutencaoTeto25,
+    qtdLimitadosPeloTetoLegal,
     qtdReservaDireitoFuturo,
     impactoMensalInicialCat,
     impactoAnualCatFolha,

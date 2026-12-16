@@ -488,6 +488,99 @@ function initSchemaAndSeed(db: DatabaseSync): void {
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
     ).run(JSON.stringify({ appliedAt: now }), now);
   }
+
+  // Migração v2: Resolução nº 07/2014 (Arts. 22 e 23 consolidados até Res. 25/2025)
+  // - Remove falso teto de 25% do Adicional de Capacitação (capacitacaoTetoPct = 0 = sem limite acumulado na carreira; mantidos todos os limites das Formações Acadêmicas, Anuênio 35% e Progressão 73,84%)
+  // - Atualiza histórico SAPL de Capacitação dos 5 servidores veteranos (0->1% pré-2015 + 12x 2% = 25% em 2026)
+  // - Limpa campos de assinatura contábil do Parecer CAT 2026/2027 (para preenchimento pelo contador responsável)
+  const migRes07V2 = db
+    .prepare("SELECT value_json FROM settings WHERE key = 'migracao_res07_limites_art22_art23_v2'")
+    .get() as { value_json: string } | undefined;
+
+  if (!migRes07V2) {
+    // 1. Atualiza config_geral.capacitacaoTetoPct = 0 se ainda estiver em 25
+    const cfgRow = db
+      .prepare("SELECT value_json FROM settings WHERE key = 'config_geral'")
+      .get() as { value_json: string } | undefined;
+    if (cfgRow) {
+      const cfgObj = JSON.parse(cfgRow.value_json) as ConfiguracaoGeralFolha;
+      if (cfgObj.capacitacaoTetoPct === 25) {
+        cfgObj.capacitacaoTetoPct = 0;
+        db.prepare(
+          "UPDATE settings SET value_json = ?, updated_at = ? WHERE key = 'config_geral'"
+        ).run(JSON.stringify(cfgObj), now);
+      }
+    }
+
+    // 2. Atualiza cadeias históricas de CAPACITACAO dos 5 servidores veteranos
+    const empVeteranosIds = ["emp-02", "emp-11", "emp-13", "emp-28", "emp-33"];
+    const existingEmpSet = new Set(
+      (db.prepare("SELECT id FROM employees").all() as Array<{ id: string }>).map((r) => r.id)
+    );
+    const delHistCap = db.prepare(
+      "DELETE FROM historico_evolucoes WHERE employee_id = ? AND categoria = 'CAPACITACAO' AND id LIKE 'hist-sapl-%'"
+    );
+    const insHistCap = db.prepare(
+      `INSERT INTO historico_evolucoes
+       (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         competencia_vigencia = excluded.competencia_vigencia,
+         data_json = excluded.data_json,
+         updated_at = excluded.updated_at`
+    );
+    for (const vid of empVeteranosIds) {
+      if (!existingEmpSet.has(vid)) continue;
+      delHistCap.run(vid);
+      for (const h of SEED_HISTORICO_PORTARIAS_SAPL.filter(
+        (x) => x.employeeId === vid && x.categoria === "CAPACITACAO"
+      )) {
+        insHistCap.run(
+          h.id,
+          h.employeeId,
+          h.categoria,
+          h.competenciaVigencia,
+          JSON.stringify(h),
+          now
+        );
+      }
+    }
+
+    // 3. Atualiza processo cat-2026-2027 (limpa assinatura do contador e atualiza observações dos 5 veteranos)
+    const procRow = db
+      .prepare("SELECT data_json FROM processos_parecer_cat WHERE id = 'cat-2026-2027'")
+      .get() as { data_json: string } | undefined;
+    if (procRow) {
+      const procObj = JSON.parse(procRow.data_json) as ProcessoParecerCat;
+      if (
+        procObj.parametros.signatarioNome.includes("Flávio") ||
+        procObj.parametros.signatarioNome.includes("Flavio")
+      ) {
+        procObj.parametros.signatarioNome = "";
+        procObj.parametros.signatarioRegistro = "";
+        procObj.parametros.signatarioCargo = "";
+      }
+      const seedItensMap = new Map(
+        SEED_PROCESSO_CAT_2026_2027.itens.map((it) => [it.id, it.observacaoComissao])
+      );
+      procObj.itens = procObj.itens.map((it) => {
+        if (it.observacaoComissao.includes("teto de 25%") && seedItensMap.has(it.id)) {
+          return { ...it, observacaoComissao: seedItensMap.get(it.id)! };
+        }
+        return it;
+      });
+      procObj.updatedAt = now;
+      db.prepare(
+        "UPDATE processos_parecer_cat SET data_json = ?, updated_at = ? WHERE id = 'cat-2026-2027'"
+      ).run(JSON.stringify(procObj), now);
+    }
+
+    db.prepare(
+      `INSERT INTO settings (key, value_json, updated_at)
+       VALUES ('migracao_res07_limites_art22_art23_v2', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+    ).run(JSON.stringify({ appliedAt: now }), now);
+  }
 }
 
 function construirHistoricoInicialDoServidor(emp: Employee): HistoricoEvolucaoVerba[] {
@@ -1609,7 +1702,7 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
           if (emNorm.includes("capacitacao")) {
             cat = "CAPACITACAO";
             refAnt = emp.capacitacaoPct;
-            refNov = Math.min(25, emp.capacitacaoPct + 2);
+            refNov = emp.capacitacaoPct + 2;
           } else if (emNorm.includes("anuenio") || emNorm.includes("progressao")) {
             cat = "ANUENIO";
             refAnt = emp.anuenioPct;

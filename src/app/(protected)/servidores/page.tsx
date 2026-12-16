@@ -868,13 +868,12 @@ export default function ServidoresPage() {
                   </h3>
                   <div className="form-grid">
                     <div className="field">
-                      <label htmlFor="emp-cap">Adic. Capacitação (% — 2%/curso até 25%)</label>
+                      <label htmlFor="emp-cap">Adic. Capacitação (% — 2%/ano, sem teto Art. 23)</label>
                       <input
                         id="emp-cap"
                         type="number"
                         step="1"
                         min="0"
-                        max="25"
                         value={formEmp.capacitacaoPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, capacitacaoPct: Number(e.target.value) })
@@ -883,13 +882,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-em">Formação Ensino Médio (% — Cód. 121)</label>
+                      <label htmlFor="emp-em">Formação Ensino Médio (% — Cód. 121: máx. 3%)</label>
                       <input
                         id="emp-em"
                         type="number"
                         step="1"
                         min="0"
-                        max="10"
+                        max="3"
                         value={formEmp.formacaoEnsinoMedioPct}
                         onChange={(e) =>
                           setFormEmp({
@@ -901,13 +900,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-tec">Formação Curso Técnico (% — Cód. 27)</label>
+                      <label htmlFor="emp-tec">Formação Curso Técnico (% — Cód. 27: máx. 3%)</label>
                       <input
                         id="emp-tec"
                         type="number"
                         step="1"
                         min="0"
-                        max="10"
+                        max="3"
                         value={formEmp.formacaoTecnicoPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, formacaoTecnicoPct: Number(e.target.value) })
@@ -916,13 +915,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-grad">Graduação (% — Cód. 980: 8% ou 16%)</label>
+                      <label htmlFor="emp-grad">Graduação (% — Cód. 980: 8% ou máx. 16%)</label>
                       <input
                         id="emp-grad"
                         type="number"
                         step="1"
                         min="0"
-                        max="20"
+                        max="16"
                         value={formEmp.formacaoGraduacaoPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, formacaoGraduacaoPct: Number(e.target.value) })
@@ -931,13 +930,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-pos">Pós-Graduação (% — Cód. 981: 12%, 24%, 36%)</label>
+                      <label htmlFor="emp-pos">Pós-Graduação (% — Cód. 981: 12%, 24% ou máx. 36%)</label>
                       <input
                         id="emp-pos"
                         type="number"
                         step="1"
                         min="0"
-                        max="40"
+                        max="36"
                         value={formEmp.formacaoPosPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, formacaoPosPct: Number(e.target.value) })
@@ -946,13 +945,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-mest">Mestrado (% — Cód. 982: 16%)</label>
+                      <label htmlFor="emp-mest">Mestrado (% — Cód. 982: máx. 16%)</label>
                       <input
                         id="emp-mest"
                         type="number"
                         step="1"
                         min="0"
-                        max="20"
+                        max="16"
                         value={formEmp.formacaoMestradoPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, formacaoMestradoPct: Number(e.target.value) })
@@ -961,13 +960,13 @@ export default function ServidoresPage() {
                     </div>
 
                     <div className="field">
-                      <label htmlFor="emp-dout">Doutorado (% — Cód. 983: 20%)</label>
+                      <label htmlFor="emp-dout">Doutorado (% — Cód. 983: máx. 20%)</label>
                       <input
                         id="emp-dout"
                         type="number"
                         step="1"
                         min="0"
-                        max="25"
+                        max="20"
                         value={formEmp.formacaoDoutoradoPct}
                         onChange={(e) =>
                           setFormEmp({ ...formEmp, formacaoDoutoradoPct: Number(e.target.value) })

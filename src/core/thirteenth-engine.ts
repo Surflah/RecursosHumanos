@@ -129,16 +129,19 @@ export function simularDecimoTerceiro(
       const pctAnu = Math.min(anuenioPctEfetivo, config.anuenioTetoPct);
       anuenioDez = round2(vencDezembro * (pctAnu / 100));
 
-      const pctCap = Math.min(emp.capacitacaoPct, config.capacitacaoTetoPct);
+      const pctCap =
+        config.capacitacaoTetoPct > 0
+          ? Math.min(emp.capacitacaoPct, config.capacitacaoTetoPct)
+          : emp.capacitacaoPct;
       capDez = round2(valorPadraoCap * (pctCap / 100));
 
       formDez =
-        round2(valorPadraoForm * (emp.formacaoEnsinoMedioPct / 100)) +
-        round2(valorPadraoForm * (emp.formacaoTecnicoPct / 100)) +
-        round2(valorPadraoForm * (emp.formacaoGraduacaoPct / 100)) +
-        round2(valorPadraoForm * (emp.formacaoPosPct / 100)) +
-        round2(valorPadraoForm * (emp.formacaoMestradoPct / 100)) +
-        round2(valorPadraoForm * (emp.formacaoDoutoradoPct / 100));
+        round2(valorPadraoForm * (Math.min(emp.formacaoEnsinoMedioPct, 3) / 100)) +
+        round2(valorPadraoForm * (Math.min(emp.formacaoTecnicoPct, 3) / 100)) +
+        round2(valorPadraoForm * (Math.min(emp.formacaoGraduacaoPct, 16) / 100)) +
+        round2(valorPadraoForm * (Math.min(emp.formacaoPosPct, 36) / 100)) +
+        round2(valorPadraoForm * (Math.min(emp.formacaoMestradoPct, 16) / 100)) +
+        round2(valorPadraoForm * (Math.min(emp.formacaoDoutoradoPct, 20) / 100));
     }
 
     const remuneracaoPermanenteCheia = round2(vencDezembro + anuenioDez + capDez + formDez);

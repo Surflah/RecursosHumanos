@@ -19,7 +19,7 @@ export const DEFAULT_CONFIG_FOLHA: ConfiguracaoGeralFolha = {
   capacitacaoCodigoRubrica: "26",
   capacitacaoPadraoBaseCodigo: "7",
   capacitacaoPctPorCurso: 2.0,
-  capacitacaoTetoPct: 25.0,
+  capacitacaoTetoPct: 0, // 0 = Sem limite máximo acumulado (Art. 22 §3º e Art. 23 Res. 07/2014)
   formacaoPadraoBaseCodigo: "7",
   formacaoEnsinoMedioDiretaPct: 3.0,
   formacaoEnsinoMedioIndiretaPct: 3.0,

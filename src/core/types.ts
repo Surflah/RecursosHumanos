@@ -62,11 +62,11 @@ export interface ConfiguracaoGeralFolha {
   anuenioCodigoRubrica: string;           // "12"
   anuenioIncrementoAnualPct: number;      // 2.00 (% ao ano)
   anuenioTetoPct: number;                 // 35.00 (%)
-  // Adicional de Capacitação (Cód. 26)
+  // Adicional de Capacitação (Cód. 26 — Art. 22 §3º e Art. 23 Res. 07/2014: sem limite máximo acumulado)
   capacitacaoCodigoRubrica: string;       // "26"
   capacitacaoPadraoBaseCodigo: string;    // "7" (usa valorBase do Padrão 7!)
-  capacitacaoPctPorCurso: number;         // 2.00 (% por curso de 80h)
-  capacitacaoTetoPct: number;             // 25.00 (%)
+  capacitacaoPctPorCurso: number;         // 2.00 (% por curso anual de 80h)
+  capacitacaoTetoPct: number;             // 0 = Sem teto legal (Art. 23 Res. 07/2014)
   // Adicionais de Formação Acadêmica (Art. 22 §4º — sobre Padrão Base Capacitação)
   formacaoPadraoBaseCodigo: string;       // "7"
   formacaoEnsinoMedioDiretaPct: number;   // 3.00

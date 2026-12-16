@@ -69,20 +69,21 @@ Documento consolidado a partir de:
    - Cada servidor efetivo tem seu **mês de aniversário do anuênio** configurável (`1` a `12`).
    - Incide sobre o **Vencimento efetivo pago no mês (`21`)**: `round(vencimento_mes * (ref_anuenio / 100), 2)`.
    - Compõe base de Previdência Municipal (IPESI) e IRRF.
-3. **Adicional de Capacitação (`26` — Art. 22 §§ 1º–3º Res. 07/2014)**:
-   - **`2,00%` por curso de 80h** anual na área do cargo, acumulável até o teto observado na folha (`25,00%` — configurável).
+3. **Adicional de Capacitação (`26` — Art. 22 §§ 1º–3º e Art. 23 Res. 07/2014)**:
+   - **`2,00%` ao ano por cursos de aperfeiçoamento/treinamento com carga horária mínima de 80h** na área de conhecimento com relação direta ao cargo efetivo (`Anexo I`), limitado a **1 concessão por exercício** (comprovantes já utilizados não servem para exercícios futuros e sobras acima de 80h não acumulam — `Art. 22 §3º, I–IV`).
+   - **SEM TETO ACUMULADO NA CARREIRA (`Art. 23`)**: A Resolução nº 07/2014 prevê teto percentual global somente para Progressão Funcional (`73,84%`) e Anuênio (`35,00%`), incorporando o Adicional de Capacitação sem limite máximo acumulado (`capacitacaoTetoPct = 0` na configuração padrão; os `25%` vistos em 5 servidores veteranos em `11/2026` decorrem da soma histórica `1%` pré-2015 + `12 × 2%` de 2015 a 2026).
    - **Base de cálculo**: Valor integral do **Padrão 7 (`R$ 13.075,60`)**, proporcional às horas efetivamente trabalhadas no cargo (`horas_vencimento / 180`):
      `round(valor_padrao_7 * (ref_capacitacao / 100) * (horas_vencimento / 180), 2)`.
    - Compõe base de IPESI e IRRF.
-4. **Adicionais de Formação Acadêmica (Art. 22 § 4º Res. 07/2014 — sobre o Padrão 7)**:
+4. **Adicionais de Formação Acadêmica (Art. 22 § 4º, I–VI e § 5º Res. 07/2014 — sobre o Padrão 7 — POSSUEM LIMITES ESTRITOS)**:
    - Todos calculados sobre o **Padrão 7 (`R$ 13.075,60`)**, proporcionais a `(horas_vencimento / 180)`:
-     - `121` — **Ensino Médio** (máx. 1 curso): Direta `3%` / Indireta `3%` *(Nota: na folha `11/2026`, Lilian possui ref `1,00%` = `R$ 130,76` por regra adquirida anterior — o percentual por servidor deve ser editável!)*.
-     - `27` — **Curso Técnico** (máx. 1 curso): Direta `3,00%` (`R$ 392,27`) / Indireta `1,00%` (`R$ 130,76`).
-     - `980` — **Graduação** (máx. 2 cursos, exceto a exigida p/ posse): Direta `8,00%` (`R$ 1.046,05`) ou 2 cursos `16,00%` (`R$ 2.092,10`) / Indireta `3,00%`.
-     - `981` — **Pós-Graduação / Especialização** (máx. 3 cursos, máx. 1/ano): Direta `12,00%` (`R$ 1.569,07`), `24,00%` (`R$ 3.138,14`), `36,00%` (`R$ 4.707,22`) / Indireta `3,00%`.
-     - `982` — **Mestrado** (máx. 1 curso, pós-probatório): Direta `16,00%` (`R$ 2.092,10`) / Indireta `3,00%`.
-     - *(Doutorado previsto na lei — máx. 1 curso: Direta `20,00%` / Indireta `3,00%`)*.
-   - Todos compõem base de IPESI e IRRF.
+     - `121` — **Classe A — Ensino Médio** (**máx. 1 curso / teto `3,00%`**): Direta `3%` / Indireta `3%` *(Nota: na folha `11/2026`, Lilian possui ref `1,00%` = `R$ 130,76` por regra adquirida anterior — percentual por servidor é editável)*.
+     - `27` — **Classe B — Curso Técnico** (**máx. 1 curso / teto `3,00%`**): Direta `3,00%` (`R$ 392,27`) / Indireta `1,00%` (`R$ 130,76`).
+     - `980` — **Classe C — Graduação** (**máx. 2 cursos / teto `16,00%`**, exceto formação exigida para provimento do cargo `inciso I`): Direta `8,00%` (`R$ 1.046,05`) ou 2 cursos `16,00%` (`R$ 2.092,10`) / Indireta `3,00%`.
+     - `981` — **Classe D — Especialização / Pós Lato Sensu** (**máx. 3 cursos / teto `36,00%` e máx. 1 curso por ano** `inciso IV`): Direta `12,00%` (`R$ 1.569,07`), `24,00%` (`R$ 3.138,14`), `36,00%` (`R$ 4.707,22`) / Indireta `3,00%`.
+     - `982` — **Classe E — Mestrado Stricto Sensu** (**máx. 1 curso / teto `16,00%`**, **somente após conclusão do estágio probatório** `inciso V`, ressalvada reserva do `§5º, IV`): Direta `16,00%` (`R$ 2.092,10`) / Indireta `3,00%`.
+     - `983` — **Classe F — Doutorado Stricto Sensu** (**máx. 1 curso / teto `20,00%`**, **somente após conclusão do estágio probatório** `inciso V`): Direta `20,00%` (`R$ 2.615,12`) / Indireta `3,00%`.
+   - Prazo máximo de entrega em edital anual: **`10 de novembro`**, com pagamento a partir de **janeiro do exercício subsequente** após homologação pela CAT (`Art. 22 § 5º, I–III`). Todos compõem base de IPESI e IRRF.
 5. **Funções Gratificadas (`1106` FG-1 e `63` FG-3 — Arts. 14–16 e 19 Res. 07/2014 + LC 76/2019)**:
    - Exclusivas de servidores efetivos:
      - **FG-01 (`1106`)**: `R$ 2.879,09` (Segurança Digital, Licitações e Contratos, Coord. Escola do Legislativo).

@@ -13,6 +13,7 @@ import {
 import { PayrollContextTables } from "@/core/payroll-engine";
 import {
   calcularParecerContabilCat,
+  estimarCursosFormacaoAcumulados,
   obterCatalogoTiposCat,
   obterPercentualAtualDoServidorPorTipo,
 } from "@/core/parecer-cat-engine";
@@ -289,9 +290,9 @@ export default function ParecerContabilPage() {
             ⚖️ Parecer Contábil &amp; Financeiro — Capacitação e Titulação (LRF / CAT)
           </h1>
           <p className="page-subtitle">
-            Gestão dos deferimentos por servidor efetivo (respeitando tetos do Art. 22 da Res. 07/2014),
-            cálculo trienal de impacto orçamentário-financeiro (LRF Arts. 16–20 e CRFB Art. 29-A) e
-            emissão do Parecer Oficial com Anexos I, II e III em PDF.
+            Gestão dos deferimentos por servidor efetivo (Capacitação +2%/ano sem teto acumulado — Art. 23;
+            Formações Acadêmicas com limites estritos de cursos/percentual — Art. 22 §4º da Res. 07/2014),
+            cálculo trienal LRF (Arts. 16–20 e CRFB Art. 29-A) e emissão do Parecer Oficial em PDF.
           </p>
         </div>
 
@@ -383,7 +384,10 @@ export default function ParecerContabilPage() {
           </div>
           <div className="kpi-meta">
             +{formatNumber(resultado.pctImpactoCatSobreFolhaAnoBase)}% s/ folha {parametros.anoBaseRealizado} •{" "}
-            {resultado.qtdComImpactoFinanceiroNovo} acréscimo(s) + {resultado.qtdManutencaoTeto25} no teto 25%
+            {resultado.qtdComImpactoFinanceiroNovo} acréscimo(s)
+            {resultado.qtdLimitadosPeloTetoLegal > 0
+              ? ` + ${resultado.qtdLimitadosPeloTetoLegal} no limite de formação`
+              : ` • ${resultado.qtdReservaDireitoFuturo} reserva(s) futura(s)`}
           </div>
         </div>
 
@@ -535,7 +539,7 @@ export default function ParecerContabilPage() {
                     📋 Requerimentos Avaliados pela Comissão de Titulação — {processoAtivo.titulo}
                   </h2>
                   <p className="card-subtitle">
-                    Altere a situação de qualquer requerimento (&ldquo;Deferido&rdquo;, &ldquo;Em Diligência&rdquo; ou &ldquo;Indeferido&rdquo;) para recalcular instantaneamente o impacto. Servidores já no teto de 25% de capacitação (§3º Art. 22) são identificados automaticamente com acréscimo novo R$ 0,00.
+                    Altere a situação de qualquer requerimento (&ldquo;Deferido&rdquo;, &ldquo;Em Diligência&rdquo; ou &ldquo;Indeferido&rdquo;) para recalcular instantaneamente o impacto. O motor respeita todos os limites das Formações Acadêmicas (Art. 22, § 4º, I a V: máx. 1, 2 ou 3 cursos conforme a classe e máx. 1 Especialização/ano) e a regra do Adicional de Capacitação (+2%/ano por mín. 80h, sem teto acumulado na carreira — Art. 23).
                   </p>
                 </div>
 
@@ -647,21 +651,23 @@ export default function ParecerContabilPage() {
                           <td data-label="Limite Legal">
                             {linha.item.tipo === "RESERVA_DIREITO_FUTURO" ? (
                               <span className="badge badge-slate">
-                                🎓 Reserva futura (após conclusão)
+                                🎓 Reserva futura (Art. 22 §5º, IV)
                               </span>
                             ) : linha.atingiuOuMantemTetoSemAumento ? (
                               <div>
                                 <span className="badge badge-slate">
-                                  🔒 Já no Teto ({linha.percentualAtual}% / máx. {linha.tetoLegalPct}%)
+                                  🔒 Limite Legal ({linha.percentualAtual}%
+                                  {linha.tetoLegalPct !== null ? ` / máx. ${linha.tetoLegalPct}%` : ""})
                                 </span>
                                 <div
                                   style={{
                                     fontSize: "0.73rem",
-                                    color: "var(--ink-500)",
+                                    color: "var(--rose-700)",
+                                    fontWeight: 600,
                                     marginTop: "3px",
                                   }}
                                 >
-                                  Homologação §3º Art. 22 (+0% novo)
+                                  {linha.motivoBloqueioLimite || "Limite legal atingido (+0% novo)"}
                                 </div>
                               </div>
                             ) : (
@@ -677,8 +683,25 @@ export default function ParecerContabilPage() {
                                     marginTop: "3px",
                                   }}
                                 >
-                                  +{linha.acrescimoEfetivoPct}% efetivo (Teto {linha.tetoLegalPct}%)
+                                  +{linha.acrescimoEfetivoPct}% efetivo{" "}
+                                  {linha.tetoLegalPct === null
+                                    ? "(Sem teto acum. — Art. 23)"
+                                    : linha.atingiuTetoMaximoAposPedido
+                                    ? `(Atingiu teto ${linha.tetoLegalPct}% — Art. 22 §4º)`
+                                    : `(Limite ${linha.tetoLegalPct}%)`}
                                 </div>
+                                {linha.alertaRegraLegal && (
+                                  <div
+                                    style={{
+                                      fontSize: "0.71rem",
+                                      color: "var(--amber-700)",
+                                      fontWeight: 600,
+                                      marginTop: "2px",
+                                    }}
+                                  >
+                                    ⚠️ {linha.alertaRegraLegal}
+                                  </div>
+                                )}
                               </div>
                             )}
                           </td>
@@ -815,14 +838,28 @@ export default function ParecerContabilPage() {
                             gap: "6px",
                           }}
                         >
-                          <span className="badge badge-slate">Cap: {emp.capacitacaoPct}/25%</span>
-                          <span className="badge badge-slate">
+                          <span className="badge badge-slate" title="Art. 23 Res. 07/2014: sem limite acumulado na carreira (+2%/ano por 80h)">
+                            Cap: {emp.capacitacaoPct}% (s/ teto)
+                          </span>
+                          <span className="badge badge-slate" title="Art. 22 §4º, III: máx. 2 cursos (teto 16%)">
                             Grad: {emp.formacaoGraduacaoPct}/16%
                           </span>
-                          <span className="badge badge-slate">Pós: {emp.formacaoPosPct}/36%</span>
+                          <span className="badge badge-slate" title="Art. 22 §4º, III e IV: máx. 3 cursos (teto 36%, máx. 1/ano)">
+                            Pós: {emp.formacaoPosPct}/36%
+                          </span>
+                          {emp.formacaoTecnicoPct > 0 && (
+                            <span className="badge badge-slate" title="Art. 22 §4º, III: máx. 1 curso (teto 3%)">
+                              Téc: {emp.formacaoTecnicoPct}/3%
+                            </span>
+                          )}
                           {emp.formacaoMestradoPct > 0 && (
-                            <span className="badge badge-slate">
+                            <span className="badge badge-slate" title="Art. 22 §4º, III e V: máx. 1 curso (teto 16%)">
                               Mest: {emp.formacaoMestradoPct}/16%
+                            </span>
+                          )}
+                          {emp.formacaoDoutoradoPct > 0 && (
+                            <span className="badge badge-slate" title="Art. 22 §4º, III e V: máx. 1 curso (teto 20%)">
+                              Dout: {emp.formacaoDoutoradoPct}/20%
                             </span>
                           )}
                         </div>
@@ -1386,10 +1423,11 @@ export default function ParecerContabilPage() {
                   </div>
 
                   <div className="field">
-                    <label htmlFor="pc-sig-nome">Nome do Signatário (Contabilidade)</label>
+                    <label htmlFor="pc-sig-nome">Nome do(a) Contador(a) Signatário(a)</label>
                     <input
                       id="pc-sig-nome"
                       type="text"
+                      placeholder="Em branco p/ assinar no documento ou digite o nome do(a) Contador(a)"
                       value={parametros.signatarioNome}
                       onChange={(e) => atualizarParametro("signatarioNome", e.target.value)}
                     />
@@ -1400,7 +1438,7 @@ export default function ParecerContabilPage() {
                     <input
                       id="pc-sig-crc"
                       type="text"
-                      placeholder="Ex: CRC-SC 035912/O"
+                      placeholder="Em branco ou ex.: CRC/SC 000000/O"
                       value={parametros.signatarioRegistro}
                       onChange={(e) => atualizarParametro("signatarioRegistro", e.target.value)}
                     />
@@ -1409,10 +1447,11 @@ export default function ParecerContabilPage() {
 
                 <div className="form-grid" style={{ marginTop: "12px" }}>
                   <div className="field">
-                    <label htmlFor="pc-sig-cargo">Cargo / Função no Rodapé</label>
+                    <label htmlFor="pc-sig-cargo">Cargo / Função na Assinatura</label>
                     <input
                       id="pc-sig-cargo"
                       type="text"
+                      placeholder="Em branco (exibe Contador(a) Responsável) ou informe o cargo"
                       value={parametros.signatarioCargo}
                       onChange={(e) => atualizarParametro("signatarioCargo", e.target.value)}
                     />
@@ -1566,28 +1605,81 @@ export default function ParecerContabilPage() {
                 const empSel = employees.find((x) => x.id === itemEdit.employeeId);
                 const metaSel = catalogo[itemEdit.tipo];
                 const atual = obterPercentualAtualDoServidorPorTipo(empSel, itemEdit.tipo);
-                const novoCalc = Math.min(
-                  metaSel.tetoMaximoPct,
-                  atual + Number(itemEdit.percentualSolicitado || 0)
-                );
+                const cursosAtuais = estimarCursosFormacaoAcumulados(itemEdit.tipo, atual);
+                const bloqueadoPorQtdCursos =
+                  metaSel.maxCursosCarreira !== null && cursosAtuais >= metaSel.maxCursosCarreira;
+                const somaSolicitada = atual + Number(itemEdit.percentualSolicitado || 0);
+                const novoCalc = bloqueadoPorQtdCursos
+                  ? atual
+                  : metaSel.tetoMaximoPct !== null
+                  ? Math.min(metaSel.tetoMaximoPct, somaSolicitada)
+                  : somaSolicitada;
+                const acrescimoPrevisto = Math.max(0, Number((novoCalc - atual).toFixed(2)));
                 return (
                   itemEdit.tipo !== "RESERVA_DIREITO_FUTURO" && (
                     <div
                       style={{
-                        background: "#eef2ff",
-                        border: "1px solid #c7d2fe",
+                        background: bloqueadoPorQtdCursos ? "#fff1f2" : "#eef2ff",
+                        border: `1px solid ${bloqueadoPorQtdCursos ? "#fecdd3" : "#c7d2fe"}`,
                         borderRadius: "9px",
                         padding: "10px 13px",
                         fontSize: "0.82rem",
                         color: "var(--ink-800)",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "6px",
                       }}
                     >
-                      <strong>Conferência Automática de Limite (Art. 22 Res. 07/2014):</strong>{" "}
-                      Percentual atual no cadastro:{" "}
-                      <strong className="mono">{atual}%</strong> • Teto máximo legal:{" "}
-                      <strong className="mono">{metaSel.tetoMaximoPct}%</strong> → Após este pedido:{" "}
-                      <strong className="mono">{novoCalc}%</strong> (Acréscimo financeiro efetivo:{" "}
-                      <strong className="mono">+{Math.max(0, novoCalc - atual)}%</strong>).
+                      <div>
+                        <strong>Conferência Automática da Resolução nº 07/2014:</strong>{" "}
+                        Atual no cadastro: <strong className="mono">{atual}%</strong>
+                        {metaSel.maxCursosCarreira !== null && (
+                          <>
+                            {" "}
+                            (<strong className="mono">{cursosAtuais}/{metaSel.maxCursosCarreira}</strong> curso[s])
+                          </>
+                        )}{" "}
+                        • Regra:{" "}
+                        <strong>{metaSel.regraLimiteLegal}</strong> → Após este pedido:{" "}
+                        <strong className="mono">{novoCalc}%</strong> (Acréscimo efetivo:{" "}
+                        <strong className="mono">+{acrescimoPrevisto}%</strong>).
+                      </div>
+                      {metaSel.percentualIndireta !== null && (
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                          <span style={{ fontSize: "0.76rem", color: "var(--ink-600)", fontWeight: 700 }}>
+                            Relação com o cargo efetivo (Art. 22 §4º):
+                          </span>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              itemEdit.percentualSolicitado === metaSel.percentualPadrao
+                                ? "btn-primary"
+                                : "btn-secondary"
+                            }`}
+                            onClick={() =>
+                              setItemEdit({ ...itemEdit, percentualSolicitado: metaSel.percentualPadrao })
+                            }
+                          >
+                            Área Direta (+{metaSel.percentualPadrao}%)
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${
+                              itemEdit.percentualSolicitado === metaSel.percentualIndireta
+                                ? "btn-primary"
+                                : "btn-secondary"
+                            }`}
+                            onClick={() =>
+                              setItemEdit({
+                                ...itemEdit,
+                                percentualSolicitado: metaSel.percentualIndireta || 3,
+                              })
+                            }
+                          >
+                            Área Indireta (+{metaSel.percentualIndireta}%)
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )
                 );

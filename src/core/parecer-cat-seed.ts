@@ -69,12 +69,12 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
     overrideRclMunicipioAno3: null,
 
     notaComplementarParecer: "",
-    signatarioNome: "Flávio de Souza Ferreira",
-    signatarioRegistro: "Responsável Técnico Contábil",
-    signatarioCargo: "Setor de Contabilidade — Câmara Municipal de Itapoá",
+    signatarioNome: "",
+    signatarioRegistro: "",
+    signatarioCargo: "",
   },
   itens: [
-    // 1. FRANCISCO XAVIER SOARES FILHO (emp-13) — Ata 06/2026: Deferido Cap 2% (já em 25% = manutenção §3º Art. 22) + Reserva Doutorado Coimbra
+    // 1. FRANCISCO XAVIER SOARES FILHO (emp-13) — Ata 06/2026: Deferido Cap +2% (25% -> 27%) + Reserva Doutorado Coimbra
     {
       id: "cat26-emp13-cap",
       employeeId: "emp-13",
@@ -86,7 +86,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
       referenciaAtaProtocolo: "Atas 05 e 06/2026",
       situacao: "DEFERIDO",
       observacaoComissao:
-        "Deferido sem ressalvas quanto à capacitação (homologação anual de manutenção do teto de 25% — §3º Art. 22 Res. 07/2014).",
+        "Deferido sem ressalvas quanto à capacitação (evolução de 25% → 27% — Art. 22 §3º e Art. 23 Res. 07/2014).",
     },
     {
       id: "cat26-emp13-res",
@@ -130,7 +130,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
         "Pendente / Em diligência na Ata 06/2026: certificados autenticados, restando juntar o memorial descritivo específico da especialização conforme IN n. 01/2026.",
     },
 
-    // 3. PATRÍCIA CARNEIRO BRAZ GUERRA DE SOUZA (emp-33) — Deferido Cap 2% (já em 25% = manutenção §3º Art. 22)
+    // 3. PATRÍCIA CARNEIRO BRAZ GUERRA DE SOUZA (emp-33) — Deferido Cap +2% (25% -> 27%)
     {
       id: "cat26-emp33-cap",
       employeeId: "emp-33",
@@ -142,7 +142,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
       referenciaAtaProtocolo: "Atas 04, 05 e 06/2026",
       situacao: "DEFERIDO",
       observacaoComissao:
-        "Deferido sem ressalvas (homologação anual de manutenção do teto de 25% — §3º Art. 22 Res. 07/2014).",
+        "Deferido sem ressalvas (evolução de 25% → 27% — Art. 22 §3º e Art. 23 Res. 07/2014).",
     },
 
     // 4. FLÁVIO DE SOUZA FERREIRA (emp-12) — Deferido Cap 2% (4% -> 6%) + Pós 12% (24% -> 36% teto)
@@ -188,7 +188,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
         "Deferido sem ressalvas após autenticação digital dos certificados na Ata 05/2026 (evolução de 12% → 14%).",
     },
 
-    // 6. MARIA INÊS VARGEM YALÇINKAYA (emp-28) — Deferido na Ata 06/2026 (já em 25% = manutenção §3º Art. 22)
+    // 6. MARIA INÊS VARGEM YALÇINKAYA (emp-28) — Deferido na Ata 06/2026 (+2%: 25% -> 27%)
     {
       id: "cat26-emp28-cap",
       employeeId: "emp-28",
@@ -200,7 +200,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
       referenciaAtaProtocolo: "Ata 06/2026 • Prot. 1267/2026",
       situacao: "DEFERIDO",
       observacaoComissao:
-        "Deferido na Ata 06/2026 após atendimento da diligência via Prot. 1267/2026 (homologação anual de manutenção do teto de 25% — §3º Art. 22).",
+        "Deferido na Ata 06/2026 após atendimento da diligência via Prot. 1267/2026 (evolução de 25% → 27% — Art. 22 §3º e Art. 23).",
     },
 
     // 7. ELISAMA DE SOUZA LEITE (emp-10) — Deferido na Ata 06/2026: Cap 2% (2% -> 4%) + Pós 12% (12% -> 24%) + Reserva Pós Direito Público
@@ -244,7 +244,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
         "Direito resguardado para futura concessão após conclusão do curso (sem impacto financeiro imediato em 2027).",
     },
 
-    // 8. FERNANDA LUZIA GUTOSKI DUARTE FIGUEREDO (emp-11) — Deferido Cap 2% (já em 25% = manutenção §3º Art. 22)
+    // 8. FERNANDA LUZIA GUTOSKI DUARTE FIGUEREDO (emp-11) — Deferido Cap +2% (25% -> 27%)
     {
       id: "cat26-emp11-cap",
       employeeId: "emp-11",
@@ -256,10 +256,10 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
       referenciaAtaProtocolo: "Atas 05 e 06/2026",
       situacao: "DEFERIDO",
       observacaoComissao:
-        "Deferido sem ressalvas após validação ENAP (homologação anual de manutenção do teto de 25% — §3º Art. 22 Res. 07/2014).",
+        "Deferido sem ressalvas após validação ENAP (evolução de 25% → 27% — Art. 22 §3º e Art. 23 Res. 07/2014).",
     },
 
-    // 9. ANA PAULA KOGG STEPHANI (emp-02) — Deferido Cap 2% (já em 25% = manutenção §3º Art. 22)
+    // 9. ANA PAULA KOGG STEPHANI (emp-02) — Deferido Cap +2% (25% -> 27%)
     {
       id: "cat26-emp02-cap",
       employeeId: "emp-02",
@@ -271,7 +271,7 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
       referenciaAtaProtocolo: "Atas 04, 05 e 06/2026",
       situacao: "DEFERIDO",
       observacaoComissao:
-        "Deferido sem ressalvas (homologação anual de manutenção do teto de 25% — §3º Art. 22 Res. 07/2014).",
+        "Deferido sem ressalvas (evolução de 25% → 27% — Art. 22 §3º e Art. 23 Res. 07/2014).",
     },
 
     // 10. LUIZ GUILHERME FERREIRA BITTENCOURT (emp-25) — Ata 06/2026: Pendente / Em Diligência (Prot. 1269/2026)
