@@ -17,6 +17,7 @@ import {
   PadraoVencimento,
   ParametroIndividual13,
   PeriodoControleFeriasLicenca,
+  ProcessoParecerCat,
   RegistroPortariaFeriasLicenca,
   ResultadoHolerite,
   ResumoGeralFolha,
@@ -40,6 +41,7 @@ import {
   SEED_PERIODOS_FERIAS_LICENCAS,
   SEED_PORTARIAS_FERIAS_LICENCAS,
 } from "@/core/ferias-licencas-seed";
+import { SEED_PROCESSO_CAT_2026_2027 } from "@/core/parecer-cat-seed";
 import {
   calcularDatasLegaisFerias,
   calcularDatasLegaisLicencaPremio,
@@ -190,6 +192,13 @@ function initSchemaAndSeed(db: DatabaseSync): void {
       data_json TEXT NOT NULL,
       updated_at TEXT NOT NULL,
       FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS processos_parecer_cat (
+      id TEXT PRIMARY KEY,
+      ano_processo INTEGER NOT NULL,
+      data_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
     );
 
     CREATE TABLE IF NOT EXISTS audit_logs (
@@ -450,6 +459,34 @@ function initSchemaAndSeed(db: DatabaseSync): void {
       }),
       now
     );
+  }
+
+  // Migração / Seed do Processo CAT 2026 -> Vigência 2027 (Atas nº 04, 05 e 06/2026 — Edital 03/2026/CAT)
+  const migCatRow = db
+    .prepare("SELECT value_json FROM settings WHERE key = 'migracao_parecer_cat_2026_v1'")
+    .get() as { value_json: string } | undefined;
+
+  const catCount = db
+    .prepare("SELECT COUNT(*) as c FROM processos_parecer_cat")
+    .get() as { c: number };
+
+  if (!migCatRow || catCount.c === 0) {
+    db.prepare(
+      `INSERT INTO processos_parecer_cat (id, ano_processo, data_json, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(id) DO NOTHING`
+    ).run(
+      SEED_PROCESSO_CAT_2026_2027.id,
+      SEED_PROCESSO_CAT_2026_2027.anoProcesso,
+      JSON.stringify({ ...SEED_PROCESSO_CAT_2026_2027, updatedAt: now }),
+      now
+    );
+
+    db.prepare(
+      `INSERT INTO settings (key, value_json, updated_at)
+       VALUES ('migracao_parecer_cat_2026_v1', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+    ).run(JSON.stringify({ appliedAt: now }), now);
   }
 }
 
@@ -2126,5 +2163,62 @@ export function getPainelFeriasLicencas(employeeId?: string) {
     alertas,
     tables,
     historicoEvolucoes,
+  };
+}
+
+export function listProcessosParecerCat(): ProcessoParecerCat[] {
+  const db = getDb();
+  const rows = db
+    .prepare("SELECT data_json FROM processos_parecer_cat ORDER BY ano_processo DESC, id DESC")
+    .all() as Array<{ data_json: string }>;
+  return rows.map((r) => JSON.parse(r.data_json) as ProcessoParecerCat);
+}
+
+export function upsertProcessoParecerCat(
+  proc: ProcessoParecerCat,
+  usuario: string
+): ProcessoParecerCat {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const id = proc.id || `cat-${proc.anoProcesso}-${randomUUID().slice(0, 6)}`;
+  const normalized: ProcessoParecerCat = {
+    ...proc,
+    id,
+    updatedAt: now,
+  };
+
+  db.prepare(
+    `INSERT INTO processos_parecer_cat (id, ano_processo, data_json, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       ano_processo = excluded.ano_processo,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  ).run(id, Number(normalized.anoProcesso || 2026), JSON.stringify(normalized), now);
+
+  logAudit(
+    "SALVAR_PARECER_CAT",
+    `${normalized.titulo} (Parecer nº ${normalized.parametros.numeroParecer})`,
+    `${normalized.itens.length} requerimento(s) registrados.`,
+    usuario
+  );
+
+  return normalized;
+}
+
+export function deleteProcessoParecerCat(id: string, usuario: string): void {
+  const db = getDb();
+  db.prepare("DELETE FROM processos_parecer_cat WHERE id = ?").run(id);
+  logAudit("REMOVER_PARECER_CAT", id, "Processo CAT removido.", usuario);
+}
+
+export function getPainelParecerContabilCat() {
+  const employees = listEmployees(false).filter((e) => e.regime === "ESTATUTARIO");
+  const processos = listProcessosParecerCat();
+  const tables = getPayrollContextTables();
+  return {
+    employees,
+    processos,
+    tables,
   };
 }

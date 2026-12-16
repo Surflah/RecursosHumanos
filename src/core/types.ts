@@ -494,3 +494,104 @@ export interface SimulacaoFinanceiraFeriasLicenca {
   diasLicencaPremioPecunia: number;
   valorIndenizacaoLicencaPremio: number;
 }
+
+export type TipoSolicitacaoCat =
+  | "CAPACITACAO"
+  | "ENSINO_MEDIO"
+  | "TECNICO"
+  | "GRADUACAO"
+  | "POS_GRADUACAO"
+  | "MESTRADO"
+  | "DOUTORADO"
+  | "RESERVA_DIREITO_FUTURO";
+
+export type SituacaoJulgamentoCat = "DEFERIDO" | "EM_DILIGENCIA" | "INDEFERIDO";
+
+export interface ItemRequerimentoCat {
+  id: string;
+  employeeId: string;
+  tipo: TipoSolicitacaoCat;
+  percentualSolicitado: number;
+  cargaHoraria: number;
+  cursosDescricao: string;
+  referenciaAtaProtocolo: string;
+  situacao: SituacaoJulgamentoCat;
+  observacaoComissao: string;
+  overridePercentualAtual?: number | null;
+}
+
+export type ModoReflexoFeriasParecer =
+  | "COMPLETO_COM_ABONO"   // 1/2 Art. 63 + Abono 1/3 + 1/3 s/ Abono (17/18 = 94,4444% — metodologia Parecer 01/2025)
+  | "APENAS_MEIO_ART63"    // 1/2 Art. 63 (50,00%)
+  | "SEM_REFLEXO_FERIAS";  // Apenas 12 meses + 13º
+
+export interface ParametrosOrcamentariosParecer {
+  numeroParecer: string;
+  anoBaseRealizado: number;
+  anoImpacto1: number;
+  dataEmissao: string;
+  referenciaProcessoCat: string;
+  leiPpa: string;
+  leiLdo: string;
+  leiLoa: string;
+  dotacoesOrcamentarias: string;
+  normaIndiceAno1: string;
+  normaIndiceAno2: string;
+  normaIndiceAno3: string;
+
+  incluirEmDiligenciaNaEstimativa: boolean;
+  modoReflexoFerias: ModoReflexoFeriasParecer;
+  mesesAntesRevisaoAno1: number;
+  overrideValorPadrao7Base?: number | null;
+
+  // Anexo I — Exercício Base Realizado (Jan–Dez / LRF Art. 18 §2º)
+  gastosFolhaAnoBase: number;
+  gastoPatronalInssAnoBase: number;
+  gastoPatronalIpesiAnoBase: number;
+
+  // Projeções de Folha para os 3 Exercícios (LRF Art. 16, I)
+  indiceRevisaoAno1Pct: number;
+  indiceRevisaoAno2Pct: number;
+  indiceRevisaoAno3Pct: number;
+
+  aumentoRevisaoGeralAno1: number;
+  progressoesAnueniosAno1: number;
+  feriasVencidasExerciciosAnterioresAno1: number;
+  licencaPremioAVencerAno1: number;
+  novasVagasDescricaoAno1: string;
+  novasVagasValorAno1: number;
+  estimativaPatronalAno1: number;
+
+  overrideAumentoRevisaoAno2?: number | null;
+  estimativaPatronalAno2: number;
+
+  overrideAumentoRevisaoAno3?: number | null;
+  estimativaPatronalAno3: number;
+
+  // Anexo II — Duodécimo (CRFB Art. 29-A, §1º — Limite 70%)
+  duodecimoAno1: number;
+  overrideDuodecimoAno2?: number | null;
+  overrideDuodecimoAno3?: number | null;
+
+  // Anexo III — Receita Corrente Líquida do Município (LRF Art. 20, III, "a" — Limite 6%)
+  rclMunicipioAno1: number;
+  overrideRclMunicipioAno2?: number | null;
+  overrideRclMunicipioAno3?: number | null;
+
+  // Assinatura e observações finais
+  notaComplementarParecer: string;
+  signatarioNome: string;
+  signatarioRegistro: string;
+  signatarioCargo: string;
+}
+
+export interface ProcessoParecerCat {
+  id: string;
+  titulo: string;
+  anoProcesso: number;
+  anoVigenciaFinanceira: number;
+  statusProcesso: "EM_ELABORACAO" | "EMITIDO";
+  parametros: ParametrosOrcamentariosParecer;
+  itens: ItemRequerimentoCat[];
+  updatedAt?: string;
+}

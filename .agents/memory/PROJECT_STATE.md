@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
-- **Última Atualização**: 2026-12-14
-- **Fase Atual**: **Em Produção v1.4 (Demonstrativo Oficial A4/PDF de Férias & Licença-Prêmio + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM por Funcionário (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos oficiais SAPL), Controle de Férias & Licença-Prêmio (`/ferias-licencas` — 176 períodos aquisitivos/concessivos + 147 portarias SAPL, alertas anti-dobra, anotação de limite pelo RH e **Demonstrativo/Memória de Cálculo editável com emissão de PDF A4 institucional com brasão da Câmara**), Padrões & Progressão (`/padroes` — percentuais do Art. 2º da LC nº 76/2019 travados por lei) e Simulador de 13º Salário (`/decimo-terceiro` — exclusivo para Efetivos e Comissionados).
+- **Última Atualização**: 2026-12-16
+- **Fase Atual**: **Em Produção v1.5 (Parecer Contábil & Financeiro LRF/CAT + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil` — pré-preenchido com Atas 04, 05 e 06/2026, controle automático dos tetos do Art. 22 Res. 07/2014, limites LRF 6% RCL e CRFB 70% Duodécimo e emissão PDF A4 c/ Anexos I, II e III)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`

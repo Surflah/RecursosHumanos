@@ -10,6 +10,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/core/seed-2026.ts`](../src/core/seed-2026.ts): Tabelas oficiais de 2026 (LC 76/2019 + LC 219/2026, Anexo V Res. 07/2014, Anexo II LC 44/2014, INSS/IRRF 2026) + os 36 vínculos e 32 consignados reais de `11/2026`.
 - [`src/core/sapl-portarias-seed.ts`](../src/core/sapl-portarias-seed.ts): Acervo curado de 354 Portarias e Decretos Legislativos oficiais de evolução funcional extraídos do SAPL.
 - [`src/core/ferias-licencas-seed.ts`](../src/core/ferias-licencas-seed.ts): Acervo oficial de 176 períodos aquisitivos/concessivos e 147 concessões de Férias e Licença-Prêmio extraídas das Portarias do SAPL com links diretos para norma e PDF assinado.
+- [`src/core/parecer-cat-engine.ts`](../src/core/parecer-cat-engine.ts) & [`src/core/parecer-cat-seed.ts`](../src/core/parecer-cat-seed.ts): Motor de cálculo de impacto orçamentário-financeiro trienal (LRF Arts. 16–20 e CRFB Art. 29-A), controle de tetos individuais (Art. 22 Res. 07/2014) e seed oficial das Atas nº 04, 05 e 06/2026 (`Edital 03/2026/CAT`).
 
 ## 2. Persistência SQLite WAL & Utilitários (`src/services/` e `src/lib/`)
 - [`src/services/db.ts`](../src/services/db.ts): Banco SQLite nativo (`node:sqlite` WAL) em `data/rh-folha.db` com tabelas `users`, `settings`, `padroes_vencimento`, `employees`, `emprestimos`, `rubricas_fixas`, `competencias`, `lancamentos_mensais` e `audit_logs`.
@@ -28,6 +29,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/app/api/evolucoes/route.ts`](../src/app/api/evolucoes/route.ts): CRUD do histórico de evoluções e portarias por verba e servidor, com recálculo imediato na folha.
 - [`src/app/api/decimo-terceiro/route.ts`](../src/app/api/decimo-terceiro/route.ts): Simulação anual de 1ª e 2ª parcelas do 13º salário.
 - [`src/app/api/ferias-licencas/route.ts`](../src/app/api/ferias-licencas/route.ts): Gestão de períodos aquisitivos/concessivos, anotação de prazo limite pelo RH, portarias de Férias/Licença-Prêmio e sincronização ao vivo com o SAPL.
+- [`src/app/api/parecer-contabil/route.ts`](../src/app/api/parecer-contabil/route.ts): Persistência dos processos anuais da Comissão de Avaliação de Titulação (CAT) e parâmetros orçamentários do Parecer Contábil LRF.
 
 ## 4. Páginas e Componentes de Interface (`src/app/` e `src/components/`)
 - [`src/app/login/page.tsx`](../src/app/login/page.tsx): Tela institucional de login (`/login`).
@@ -35,6 +37,7 @@ Mapa arquitetural do sistema da **Câmara Municipal de Itapoá-SC** (`https://re
 - [`src/components/FolhaMensalClient.tsx`](../src/components/FolhaMensalClient.tsx): Painel principal da folha mensal (`/`), alertas automáticos de Anuênio/Progressão, editor do mês + preview do holerite e Resumo Geral Analítico.
 - [`src/components/OfficialPayslipView.tsx`](../src/components/OfficialPayslipView.tsx): Renderizador fiel do Recibo de Pagamento da Câmara Municipal de Itapoá.
 - [`src/components/SimuladorDemonstrativoFerias.tsx`](../src/components/SimuladorDemonstrativoFerias.tsx): Simulador interativo (automático + editável) e gerador do Documento Oficial A4 em PDF de Memória de Cálculo para processos de Férias e Licença-Prêmio.
+- [`src/components/ParecerContabilDocumentView.tsx`](../src/components/ParecerContabilDocumentView.tsx) & [`src/app/(protected)/parecer-contabil/page.tsx`](../src/app/(protected)/parecer-contabil/page.tsx): Gestão de deferimentos CAT por servidor, parâmetros externos LOA/Duodécimo/RCL e emissão oficial em PDF A4 do Parecer Contábil Legislativo com Anexos I, II e III (`/parecer-contabil`).
 - [`src/app/(protected)/servidores/page.tsx`](../src/app/(protected)/servidores/page.tsx): Gestão de servidores efetivos, cargos rotativos (vereadores/comissionados) e consignados (`/servidores`).
 - [`src/app/(protected)/padroes/page.tsx`](../src/app/(protected)/padroes/page.tsx): Página dedicada de Padrões de Vencimento, Matriz de Progressão I–XV e Simulador RGA (`/padroes`).
 - [`src/app/(protected)/configuracoes/page.tsx`](../src/app/(protected)/configuracoes/page.tsx): Parametrização de cada verba/alíquota, usuários e auditoria (`/configuracoes`).
