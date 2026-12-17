@@ -36,28 +36,31 @@ export const SEED_PROCESSO_CAT_2026_2027: ProcessoParecerCat = {
     mesesAntesRevisaoAno1: 4,
     overrideValorPadrao7Base: null,
 
-    // Valores de referência inicial baseados na folha 2026 (editáveis manualmente com o fechado contábil Jan-Dez/2026!)
-    gastosFolhaAnoBase: 5180000.0,
-    gastoPatronalInssAnoBase: 315000.0,
-    gastoPatronalIpesiAnoBase: 412000.0,
+    // Valores apurados a partir do RGF Oficial (Anexo 1 LRF — Jan a Nov/2026 liquidados) + Estimativa Dez/2026 (Folha 12/2026 + 2ª Parc 13º + Patronal Nov/Dez/13º)
+    // Folha Líquida LRF Jan–Nov/2026: R$ 4.592.427,26 (bruto) - R$ 151.458,96 (indenizações demissão Art. 19 §1º LRF) = R$ 4.440.968,30 + Dez/2026 estimado R$ 524.606,67 = R$ 4.965.574,97
+    gastosFolhaAnoBase: 4965574.97,
+    // Patronal RGF Jan–Nov/2026 (R$ 601.037,51) + Dez/2026 fechamento competência Nov/Dez/13º (R$ 157.815,04) = R$ 758.852,55
+    gastoPatronalInssAnoBase: 364414.3,
+    gastoPatronalIpesiAnoBase: 394438.25,
 
     indiceRevisaoAno1Pct: 4.5,
     indiceRevisaoAno2Pct: 4.5,
     indiceRevisaoAno3Pct: 4.5,
 
-    aumentoRevisaoGeralAno1: 168500.0,
+    // RGA 4,50% proporcional (Mai–Dez + 13º = 9/13 sobre Folha Líquida 2026)
+    aumentoRevisaoGeralAno1: 154696.76,
     progressoesAnueniosAno1: 94200.0,
     feriasVencidasExerciciosAnterioresAno1: 48500.0,
     licencaPremioAVencerAno1: 78000.0,
     novasVagasDescricaoAno1: "Previsão de provimento de cargos vagos / concurso",
     novasVagasValorAno1: 0,
-    estimativaPatronalAno1: 775000.0,
+    estimativaPatronalAno1: 809734.13,
 
     overrideAumentoRevisaoAno2: null,
-    estimativaPatronalAno2: 798000.0,
+    estimativaPatronalAno2: 846172.17,
 
     overrideAumentoRevisaoAno3: null,
-    estimativaPatronalAno3: 833910.0,
+    estimativaPatronalAno3: 884249.92,
 
     // Receita do Duodécimo e RCL do Município (editáveis manualmente conforme LOA 2027!)
     duodecimoAno1: 8850000.0,

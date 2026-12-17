@@ -581,6 +581,38 @@ function initSchemaAndSeed(db: DatabaseSync): void {
        ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
     ).run(JSON.stringify({ appliedAt: now }), now);
   }
+
+  // Migração v3: Atualiza base 2026 e reflexos 2027-2029 no Parecer CAT 2026/2027 com RGF real Jan-Nov/2026 + Dez/2026 estimado
+  const migRgf2026V3 = db
+    .prepare("SELECT value_json FROM settings WHERE key = 'migracao_parecer_cat_rgf_2026_v3'")
+    .get() as { value_json: string } | undefined;
+
+  if (!migRgf2026V3) {
+    const procRow = db
+      .prepare("SELECT data_json FROM processos_parecer_cat WHERE id = 'cat-2026-2027'")
+      .get() as { data_json: string } | undefined;
+    if (procRow) {
+      const procObj = JSON.parse(procRow.data_json) as ProcessoParecerCat;
+      const p = procObj.parametros;
+      if (p.gastosFolhaAnoBase === 5180000) p.gastosFolhaAnoBase = 4965574.97;
+      if (p.gastoPatronalInssAnoBase === 315000) p.gastoPatronalInssAnoBase = 364414.3;
+      if (p.gastoPatronalIpesiAnoBase === 412000) p.gastoPatronalIpesiAnoBase = 394438.25;
+      if (p.aumentoRevisaoGeralAno1 === 168500) p.aumentoRevisaoGeralAno1 = 154696.76;
+      if (p.estimativaPatronalAno1 === 775000) p.estimativaPatronalAno1 = 809734.13;
+      if (p.estimativaPatronalAno2 === 798000) p.estimativaPatronalAno2 = 846172.17;
+      if (p.estimativaPatronalAno3 === 833910) p.estimativaPatronalAno3 = 884249.92;
+      procObj.updatedAt = now;
+      db.prepare(
+        "UPDATE processos_parecer_cat SET data_json = ?, updated_at = ? WHERE id = 'cat-2026-2027'"
+      ).run(JSON.stringify(procObj), now);
+    }
+
+    db.prepare(
+      `INSERT INTO settings (key, value_json, updated_at)
+       VALUES ('migracao_parecer_cat_rgf_2026_v3', ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = excluded.updated_at`
+    ).run(JSON.stringify({ appliedAt: now }), now);
+  }
 }
 
 function construirHistoricoInicialDoServidor(emp: Employee): HistoricoEvolucaoVerba[] {
