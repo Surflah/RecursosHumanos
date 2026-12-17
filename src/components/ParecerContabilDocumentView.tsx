@@ -492,7 +492,7 @@ export function ParecerContabilDocumentView({
           )}
         </div>
 
-        {/* Quadro Nominal Individualizado dos Requerimentos da Ata CAT */}
+        {/* Quadro Nominal Individualizado dos Adicionais com Impacto Financeiro */}
         {exibirQuadroNominalAnexoI && (
           <table
             style={{
@@ -504,7 +504,8 @@ export function ParecerContabilDocumentView({
             <thead>
               <tr>
                 <th colSpan={5} style={thStyle}>
-                  DEMONSTRATIVO NOMINAL DOS REQUERIMENTOS — {parametros.referenciaProcessoCat.toUpperCase()}
+                  DEMONSTRATIVO NOMINAL DOS ADICIONAIS COM IMPACTO FINANCEIRO —{" "}
+                  {parametros.referenciaProcessoCat.toUpperCase()}
                 </th>
               </tr>
               <tr style={{ background: "#f8fafc" }}>
@@ -516,7 +517,9 @@ export function ParecerContabilDocumentView({
               </tr>
             </thead>
             <tbody>
-              {resultado.linhasItens.map((l) => (
+              {resultado.linhasItens
+                .filter((l) => l.consideradoNaEstimativaFinanceira)
+                .map((l) => (
                 <tr key={l.item.id}>
                   <td style={{ ...tdStyle, fontWeight: 700 }}>
                     {l.nomeServidor}
