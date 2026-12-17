@@ -33,7 +33,7 @@ export default function ParecerContabilPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [exibirQuadroNominalAnexoI, setExibirQuadroNominalAnexoI] = useState(true);
+  const [exibirQuadroNominalAnexoI, setExibirQuadroNominalAnexoI] = useState(false);
   const [feedback, setFeedback] = useState<{ tipo: "ok" | "erro"; texto: string } | null>(null);
 
   // Modal 1: Adicionar / Editar Requerimento de Servidor
@@ -1501,7 +1501,7 @@ export default function ParecerContabilPage() {
                   checked={exibirQuadroNominalAnexoI}
                   onChange={(e) => setExibirQuadroNominalAnexoI(e.target.checked)}
                 />
-                Exibir Quadro Nominal dos Servidores Deferidos no Anexo I
+                Incluir também quadro nominal individual dos servidores no Anexo I (opcional)
               </label>
 
               <div style={{ display: "flex", gap: "8px" }}>
