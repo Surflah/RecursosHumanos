@@ -291,57 +291,62 @@ export function ParecerContabilDocumentView({
         </p>
       </div>
 
-      {/* DATA E ASSINATURA CONTÁBIL */}
-      <div style={{ marginTop: "24px", textAlign: "right", fontWeight: 600 }}>
-        Câmara Municipal de Itapoá (SC), {formatarDataExtensoPtBr(parametros.dataEmissao)}.
+      {/* DATA E ASSINATURA DIGITAL CONTÁBIL (PADRÃO ICP-BRASIL DA CÂMARA) */}
+      <div style={{ marginTop: "28px", textAlign: "right", fontWeight: 500 }}>
+        Câmara Municipal de Itapoá/SC, {formatarDataExtensoPtBr(parametros.dataEmissao)}.
       </div>
 
-      <div style={{ marginTop: "42px", textAlign: "center" }}>
-        <div
-          style={{
-            display: "inline-block",
-            minWidth: "320px",
-            borderTop: "1px solid #1e293b",
-            paddingTop: "6px",
-          }}
-        >
+      <div style={{ marginTop: "42px", textAlign: "center", lineHeight: 1.45 }}>
+        <div style={{ display: "inline-block", minWidth: "300px" }}>
           {parametros.signatarioNome.trim() ? (
             <>
-              <div style={{ fontWeight: 800, fontSize: "13px" }}>{parametros.signatarioNome}</div>
-              {parametros.signatarioRegistro.trim() && (
-                <div style={{ fontSize: "11.5px", fontWeight: 700, color: "#334155" }}>
-                  {parametros.signatarioRegistro}
+              <div style={{ fontWeight: 700, fontSize: "13px", color: "#0f172a" }}>
+                {parametros.signatarioNome}
+              </div>
+              {parametros.signatarioCargo.trim() && (
+                <div style={{ fontSize: "12px", color: "#1e293b" }}>
+                  {parametros.signatarioCargo}
                 </div>
               )}
-              {parametros.signatarioCargo.trim() && (
-                <div style={{ fontSize: "11px", color: "#475569" }}>{parametros.signatarioCargo}</div>
+              {parametros.signatarioRegistro.trim() && (
+                <div style={{ fontSize: "11.5px", color: "#334155" }}>
+                  {parametros.signatarioRegistro}
+                </div>
               )}
             </>
           ) : (
             <>
-              <div style={{ fontWeight: 700, fontSize: "12px", color: "#1e293b" }}>
+              <div style={{ fontWeight: 700, fontSize: "12.5px", color: "#1e293b" }}>
                 {parametros.signatarioCargo.trim() || "Contador(a) Responsável"}
               </div>
-              <div style={{ fontSize: "11px", color: "#475569", marginTop: "2px" }}>
-                {parametros.signatarioRegistro.trim() || "CRC: ____________________________"}
-              </div>
+              {parametros.signatarioRegistro.trim() && (
+                <div style={{ fontSize: "11.5px", color: "#334155" }}>
+                  {parametros.signatarioRegistro}
+                </div>
+              )}
             </>
           )}
+          <div style={{ fontSize: "10.5px", color: "#334155", marginTop: "2px" }}>
+            [assinado digitalmente]
+          </div>
         </div>
       </div>
 
       <div
         style={{
-          marginTop: "22px",
+          marginTop: "32px",
           paddingTop: "10px",
           borderTop: "1px solid #cbd5e1",
           fontSize: "10px",
-          color: "#64748b",
-          lineHeight: 1.4,
+          color: "#334155",
+          lineHeight: 1.45,
+          textAlign: "justify",
         }}
       >
-        Documento elaborado em conformidade com o art. 45, §3º e §4º, da Lei Orgânica de Itapoá,
-        Resolução nº 14/2016 e Lei Complementar Federal nº 101/2000 (LRF).
+        Documento assinado digitalmente pelo(s) autor(es), em conformidade com o art. 45, §3º e §4º,
+        da Lei Orgânica de Itapoá, Resolução nº 14/2016, e conforme as regras da Infraestrutura de
+        Chaves Públicas Brasileira (ICP-Brasil). Para consultar a autenticidade e integridade do
+        documento, pode-se consultar o site http://camaraitapoa.sc.gov.br/verificador
       </div>
 
       {/* ========================================================================
@@ -885,22 +890,37 @@ export function ParecerContabilDocumentView({
         <footer
           style={{
             marginTop: "26px",
-            paddingTop: "8px",
-            borderTop: "1px dashed #cbd5e1",
-            display: "flex",
-            justifyContent: "space-between",
+            paddingTop: "10px",
+            borderTop: "1px solid #cbd5e1",
             fontSize: "10px",
-            color: "#64748b",
+            color: "#334155",
+            lineHeight: 1.45,
           }}
         >
-          <span>
-            Parecer Contábil Legislativo nº {parametros.numeroParecer} — Câmara Municipal de Itapoá/SC
-          </span>
-          <span>
-            {parametros.signatarioNome.trim()
-              ? `Emitido por ${parametros.signatarioNome} em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`
-              : `Emitido em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`}
-          </span>
+          <div style={{ textAlign: "justify", marginBottom: "6px" }}>
+            Documento assinado digitalmente pelo(s) autor(es), em conformidade com o art. 45, §3º e
+            §4º, da Lei Orgânica de Itapoá, Resolução nº 14/2016, e conforme as regras da
+            Infraestrutura de Chaves Públicas Brasileira (ICP-Brasil). Para consultar a autenticidade
+            e integridade do documento, pode-se consultar o site http://camaraitapoa.sc.gov.br/verificador
+          </div>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              color: "#64748b",
+              borderTop: "1px dashed #cbd5e1",
+              paddingTop: "6px",
+            }}
+          >
+            <span>
+              Parecer Contábil Legislativo nº {parametros.numeroParecer} — Câmara Municipal de Itapoá/SC
+            </span>
+            <span>
+              {parametros.signatarioNome.trim()
+                ? `Emitido por ${parametros.signatarioNome} em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`
+                : `Emitido em ${formatarDataExtensoPtBr(parametros.dataEmissao)}`}
+            </span>
+          </div>
         </footer>
       </div>
     </div>
