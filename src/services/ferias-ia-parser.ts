@@ -9,8 +9,8 @@ import { PeriodoControleFeriasLicenca, TipoControleFeriasLicenca } from "@/core/
 const execFileAsync = promisify(execFile);
 
 const MODELOS_GEMINI = [
-  "gemini-flash-latest",
   "gemini-flash-lite-latest",
+  "gemini-flash-latest",
 ] as const;
 
 export interface ResultadoLeituraPortariaFeriasIA {
@@ -302,13 +302,18 @@ REGRAS LEGAIS OBRIGATÓRIAS:
 1. Férias (Arts. 60–68 LC 44/2014): 30 dias por período aquisitivo (12 meses). Pode ser fracionada (ex.: 10, 15, 20 dias). Pode converter até 10 dias em abono pecuniário.
 2. Licença-Prêmio (Arts. 106–112 LC 44/2014): 90 dias por quinquênio (ou 30 dias pré-2014). Pode converter até 30 dias em pecúnia.
 3. NUNCA assuma 30 dias automaticamente! Leia o texto exato da portaria.
-4. Se a portaria for EXCLUSIVAMENTE de conversão em abono pecuniário / pecúnia (sem afastamento/gozo), defina diasGozo=0 e diasPecunia=<qtd>.
-5. Se houver gozo E abono pecuniário (ex.: 20 dias de gozo + 10 dias de abono pecuniário), preencha AMBOS corretamente (diasGozo=20, diasPecunia=10).
+4. ATENÇÃO CRÍTICA SOBRE ABONO PECUNIÁRIO E FRACIONAMENTO NA MESMA PORTARIA (padrão Câmara de Itapoá):
+   - Quando a portaria diz "concede 30 (trinta) dias de férias... com conversão de 1/3 (ou 10 dias) em abono pecuniário", os 10 dias em pecúnia JÁ ESTÃO INCLUÍDOS dentro dos 30 dias totais!
+   - Nesse caso, retorne SEMPRE diasGozo=20 e diasPecunia=10 (NUNCA diasGozo=30 e diasPecunia=10!).
+   - Mesmo em férias fracionadas na mesma portaria (ex.: "24 dias com conversão de 10 dias em pecúnia + 6 dias"), some todos os subperíodos (total 30 dias) e subtraia a pecúnia -> diasGozo = 20 e diasPecunia = 10!
+   - Se a portaria conceder DOIS subperíodos de gozo sem pecúnia (ex.: "10 dias de 09/12 a 18/12 e 10 dias de 12/01 a 21/01"), SOME os dias (diasGozo = 20, inicioGozo = primeira data, fimGozo = última data) e detalhe os dois intervalos em resumoIa!
+   - REGRA MATEMÁTICA INQUEBRÁVEL: para FÉRIAS, diasGozo + diasPecunia <= 30.
+5. Se a portaria for EXCLUSIVAMENTE de conversão em abono pecuniário / pecúnia (sem afastamento/gozo), defina diasGozo=0 e diasPecunia=<qtd>.
 6. Se a portaria for de REVOGAÇÃO, CANCELAMENTO ou tornar sem efeito outra portaria (sem conceder novos dias), defina status="RETIFICADA", diasGozo=0, diasPecunia=0 e informe numeroPortariaAlteradaOuRevogada.
 7. Se a portaria for RETIFICAÇÃO de outra portaria que substitui dias/datas (ex.: altera de 20 para 15 dias), extraia os dias e datas FINAIS válidos com status="VIGENTE" e informe numeroPortariaAlteradaOuRevogada.
-8. Se o texto informar explicitamente dias restantes / saldo remanescente daquele período aquisitivo, preencha saldoRemanescenteAposAto; caso contrário null.
+8. Se o texto informar explicitamente dias restantes / saldo remanescente daquele período aquisitivo, preencha saldoRemanescenteAposAto (ou 0 se a portaria quitar o saldo remanescente); caso contrário null.
 9. Se mencionar antecipação/adiantamento de 13º salário, defina antecipacao13=true.
-10. Confira sempre a consistência entre inicioGozo, fimGozo (inclusive) e diasGozo.
+10. Confira sempre a consistência entre inicioGozo, fimGozo (inclusive) e diasGozo (descontando os dias convertidos em pecúnia quando estes estiverem dentro do intervalo).
 11. Para periodoIdSugerido, escolha o id exato dentre os períodos cadastrados do servidor abaixo que corresponde ao período aquisitivo citado na portaria (ou null se não corresponder a nenhum).
 
 PERÍODOS CADASTRADOS DO SERVIDOR:
@@ -392,8 +397,17 @@ Responda APENAS com um objeto JSON válido com exatamente estas chaves:
       const fimAquisitivo = isIsoDate(parsed.fimAquisitivo) ? parsed.fimAquisitivo : null;
       const inicioGozo = isIsoDate(parsed.inicioGozo) ? parsed.inicioGozo : null;
       const fimGozo = isIsoDate(parsed.fimGozo) ? parsed.fimGozo : null;
-      const diasGozo = Math.max(0, Math.round(Number(parsed.diasGozo ?? 0)));
+      let diasGozo = Math.max(0, Math.round(Number(parsed.diasGozo ?? 0)));
       const diasPecunia = Math.max(0, Math.round(Number(parsed.diasPecunia ?? 0)));
+
+      // Invariante legal estrito: em Férias (Art. 60 LC 44/2014), os dias de abono pecuniário
+      // estão incluídos no total de 30 dias (ex.: 30d c/ 10d pecúnia => 20d gozo + 10d pecúnia).
+      if (tipo === "FERIAS" && diasPecunia > 0 && diasGozo + diasPecunia > 30) {
+        diasGozo = Math.max(0, 30 - diasPecunia);
+      }
+      if (status === "RETIFICADA") {
+        diasGozo = 0;
+      }
       const saldoRemanescenteAposAto =
         parsed.saldoRemanescenteAposAto === null || parsed.saldoRemanescenteAposAto === undefined
           ? null
