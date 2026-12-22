@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { analisarPortariaFeriasComIA } from "@/services/ferias-ia-parser";
 import {
   CategoriaEvolucaoVerba,
   ConfiguracaoAlertasEmail,
@@ -2189,12 +2190,20 @@ export async function sincronizarFeriasLicencasSaplOnline(usuario: string): Prom
     );
   }
 
+  const insertSeedPortStmt = db.prepare(
+    `INSERT INTO historico_ferias_licencas
+     (id, employee_id, periodo_id, tipo, data_ato, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO NOTHING`
+  );
+
   const upsertPortStmt = db.prepare(
     `INSERT INTO historico_ferias_licencas
      (id, employee_id, periodo_id, tipo, data_ato, data_json, updated_at)
      VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        periodo_id = excluded.periodo_id,
+       tipo = excluded.tipo,
        data_ato = excluded.data_ato,
        data_json = excluded.data_json,
        updated_at = excluded.updated_at`
@@ -2203,7 +2212,7 @@ export async function sincronizarFeriasLicencasSaplOnline(usuario: string): Prom
   let totalPortariasAcervo = 0;
   for (const port of SEED_PORTARIAS_FERIAS_LICENCAS) {
     if (!existingEmpIds.has(port.employeeId)) continue;
-    upsertPortStmt.run(
+    insertSeedPortStmt.run(
       port.id,
       port.employeeId,
       port.periodoId || null,
@@ -2222,88 +2231,148 @@ export async function sincronizarFeriasLicencasSaplOnline(usuario: string): Prom
   );
 
   let novasPortariasDetectadas = 0;
+  let lidasPorIa = 0;
   try {
-    const resp = await fetch(
-      "https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&page_size=100",
-      {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
+    const anoAtual = new Date().getFullYear();
+    const anosConsultar = [anoAtual, anoAtual - 1];
+    const portariasSapl: Array<{
+      id: number;
+      numero: string;
+      ano: number;
+      data: string;
+      ementa: string;
+      observacao?: string;
+      texto_integral?: string | null;
+    }> = [];
+
+    for (const anoConsulta of anosConsultar) {
+      for (let page = 1; page <= 3; page++) {
+        const resp = await fetch(
+          `https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&ano=${anoConsulta}&page_size=100&page=${page}`,
+          {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12000),
+          }
+        );
+        if (!resp.ok) break;
+        const data = (await resp.json()) as {
+          pagination?: { next_page?: number | null };
+          results?: Array<{
+            id: number;
+            numero: string;
+            ano: number;
+            data: string;
+            ementa: string;
+            observacao?: string;
+            texto_integral?: string | null;
+          }>;
+        };
+        portariasSapl.push(...(data.results || []));
+        if (!data.pagination?.next_page) break;
       }
-    );
-    if (resp.ok) {
-      const data = (await resp.json()) as {
-        results?: Array<{
-          id: number;
-          numero: string;
-          ano: number;
-          data: string;
-          ementa: string;
-          observacao?: string;
-          texto_integral?: string | null;
-        }>;
-      };
-      for (const p of data.results || []) {
-        const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
-        if (urlsJaRegistradas.has(urlSapl)) continue;
+    }
 
-        const emNorm = normalizarTextoBusca(p.ementa || "");
-        if (emNorm.includes("substituicao") || emNorm.includes("substituir")) continue;
+    for (const p of portariasSapl) {
+      const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
+      if (urlsJaRegistradas.has(urlSapl)) continue;
 
-        const isFerias = emNorm.includes("ferias");
-        const isLp = emNorm.includes("licenca premio") || emNorm.includes("licenca-premio");
-        if (!isFerias && !isLp) continue;
+      const emNorm = normalizarTextoBusca(p.ementa || "");
+      if (emNorm.includes("substituicao") || emNorm.includes("substituir")) continue;
 
-        for (const emp of employees) {
-          if (emp.regime !== "ESTATUTARIO" && emp.regime !== "COMISSIONADO") continue;
-          const nomeNorm = normalizarTextoBusca(emp.nome);
-          if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
+      const isFerias = emNorm.includes("ferias");
+      const isLp = emNorm.includes("licenca premio") || emNorm.includes("licenca-premio");
+      if (!isFerias && !isLp) continue;
 
-          const tipo: TipoControleFeriasLicenca = isLp ? "LICENCA_PREMIO" : "FERIAS";
-          const periodosAbertos = listPeriodosFeriasLicencas(emp.id, tipo)
-            .filter((per) => per.diasSaldo > 0)
-            .sort((a, b) => a.inicioAquisitivo.localeCompare(b.inicioAquisitivo));
-          const perAlvo = periodosAbertos[0] || null;
+      for (const emp of employees) {
+        if (emp.regime !== "ESTATUTARIO" && emp.regime !== "COMISSIONADO") continue;
+        const nomeNorm = normalizarTextoBusca(emp.nome);
+        if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
 
-          const novaPortaria: RegistroPortariaFeriasLicenca = {
-            id: `sapl-fl-live-${p.id}-${emp.id}`,
-            employeeId: emp.id,
-            periodoId: perAlvo?.id || null,
-            tipo,
-            numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
-            dataAto: p.data || now.slice(0, 10),
-            inicioAquisitivo: perAlvo?.inicioAquisitivo || emp.dataAdmissao,
-            fimAquisitivo: perAlvo?.fimAquisitivo || emp.dataAdmissao,
-            inicioGozo: p.data || now.slice(0, 10),
-            fimGozo: p.data || now.slice(0, 10),
-            diasGozo: tipo === "FERIAS" ? 30 : 30,
-            diasPecunia: 0,
-            status: "VIGENTE",
-            processoOuResumo: p.ementa,
-            observacoes: [
-              p.observacao?.trim(),
-              "Importada automaticamente via API de Dados Abertos do SAPL — conferir dias de gozo/pecúnia.",
-            ]
-              .filter(Boolean)
-              .join(" • "),
-            urlSapl,
-            urlPdf: p.texto_integral
-              ? p.texto_integral.replace("http://", "https://")
-              : null,
-            updatedAt: now,
-          };
+        const tipoSugerido: TipoControleFeriasLicenca = isLp ? "LICENCA_PREMIO" : "FERIAS";
+        const periodosEmp = listPeriodosFeriasLicencas(emp.id);
+        const urlPdf = p.texto_integral
+          ? p.texto_integral.replace("http://", "https://")
+          : null;
 
-          upsertPortStmt.run(
-            novaPortaria.id,
-            novaPortaria.employeeId,
-            novaPortaria.periodoId || null,
-            novaPortaria.tipo,
-            novaPortaria.dataAto,
-            JSON.stringify(novaPortaria),
-            now
+        const analise = await analisarPortariaFeriasComIA({
+          numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
+          dataAto: p.data || now.slice(0, 10),
+          ementa: p.ementa,
+          observacaoSapl: p.observacao,
+          urlPdf,
+          tipoSugerido,
+          servidorNome: emp.nome,
+          periodosDoServidor: periodosEmp,
+        });
+
+        if (analise.origem === "GEMINI_IA") lidasPorIa++;
+
+        let periodoIdFinal = analise.periodoIdSugerido;
+        let inicioAqFinal = analise.inicioAquisitivo;
+        let fimAqFinal = analise.fimAquisitivo;
+
+        // Se a IA identificou um período aquisitivo válido ainda não cadastrado, cria automaticamente
+        if (!periodoIdFinal && inicioAqFinal) {
+          const novoPer = upsertPeriodoFeriasLicenca(
+            {
+              employeeId: emp.id,
+              tipo: analise.tipo,
+              inicioAquisitivo: inicioAqFinal,
+              fimAquisitivo: fimAqFinal || undefined,
+              observacoes: `Período criado automaticamente ao ler ${`Portaria nº ${p.numero}/${p.ano}`}.`,
+            },
+            usuario
           );
-          urlsJaRegistradas.add(urlSapl);
-          novasPortariasDetectadas++;
+          periodoIdFinal = novoPer.id;
+          inicioAqFinal = novoPer.inicioAquisitivo;
+          fimAqFinal = novoPer.fimAquisitivo;
         }
+
+        const perObj = periodoIdFinal
+          ? listPeriodosFeriasLicencas(emp.id, analise.tipo).find((x) => x.id === periodoIdFinal)
+          : null;
+
+        const seloLeitura =
+          analise.origem === "GEMINI_IA"
+            ? `🤖 Lida por IA (${analise.modeloUsado || "Gemini"}): ${analise.resumoIa}`
+            : `⚠️ Leitura automática (regex): ${analise.resumoIa}`;
+
+        const novaPortaria: RegistroPortariaFeriasLicenca = {
+          id: `sapl-fl-live-${p.id}-${emp.id}`,
+          employeeId: emp.id,
+          periodoId: perObj?.id || periodoIdFinal || null,
+          tipo: analise.tipo,
+          numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
+          dataAto: p.data || now.slice(0, 10),
+          inicioAquisitivo: inicioAqFinal || perObj?.inicioAquisitivo || emp.dataAdmissao,
+          fimAquisitivo: fimAqFinal || perObj?.fimAquisitivo || emp.dataAdmissao,
+          inicioGozo: analise.inicioGozo || p.data || now.slice(0, 10),
+          fimGozo: analise.fimGozo || analise.inicioGozo || p.data || now.slice(0, 10),
+          diasGozo: analise.diasGozo,
+          diasPecunia: analise.diasPecunia,
+          saldoRemanescenteAposAto: analise.saldoRemanescenteAposAto,
+          antecipacao13: analise.antecipacao13,
+          status: analise.status,
+          processoOuResumo: p.ementa,
+          observacoes: [p.observacao?.trim(), seloLeitura]
+            .filter(Boolean)
+            .join(" • "),
+          urlSapl,
+          urlPdf,
+          updatedAt: now,
+        };
+
+        upsertPortStmt.run(
+          novaPortaria.id,
+          novaPortaria.employeeId,
+          novaPortaria.periodoId || null,
+          novaPortaria.tipo,
+          novaPortaria.dataAto,
+          JSON.stringify(novaPortaria),
+          now
+        );
+        urlsJaRegistradas.add(urlSapl);
+        novasPortariasDetectadas++;
       }
     }
   } catch {
@@ -2319,11 +2388,211 @@ export async function sincronizarFeriasLicencasSaplOnline(usuario: string): Prom
   logAudit(
     "SINCRONIZAR_FERIAS_SAPL",
     "historico_ferias_licencas",
-    `Acervo SAPL de Férias e Licença-Prêmio sincronizado (${totalPortariasAcervo} portarias curadas, ${novasPortariasDetectadas} novas detectadas).`,
+    `Acervo SAPL de Férias e Licença-Prêmio sincronizado (${totalPortariasAcervo} portarias curadas, ${novasPortariasDetectadas} novas detectadas, ${lidasPorIa} lidas por IA).`,
     usuario
   );
 
   return { totalPortariasAcervo, novasPortariasDetectadas };
+}
+
+export interface ResultadoReanalisePortariaIA {
+  portariaId: string;
+  numeroPortaria: string;
+  servidorNome: string;
+  origem: "GEMINI_IA" | "REGEX_FALLBACK";
+  modeloUsado: string | null;
+  antes: {
+    diasGozo: number;
+    diasPecunia: number;
+    inicioGozo: string;
+    fimGozo: string;
+    inicioAquisitivo: string;
+    fimAquisitivo: string;
+    status: string;
+  };
+  depois: {
+    diasGozo: number;
+    diasPecunia: number;
+    inicioGozo: string;
+    fimGozo: string;
+    inicioAquisitivo: string;
+    fimAquisitivo: string;
+    status: string;
+    saldoRemanescenteAposAto: number | null;
+    antecipacao13: boolean;
+  };
+  resumoIa: string;
+  mudou: boolean;
+}
+
+export async function reanalisarPortariasFeriasComIA(
+  usuario: string,
+  opcoes?: { portariaId?: string; aPartirDe?: string; apenasMecanicas?: boolean }
+): Promise<ResultadoReanalisePortariaIA[]> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const employees = listEmployees(true);
+  const empMap = new Map(employees.map((e) => [e.id, e]));
+
+  let alvos = listPortariasFeriasLicencas();
+  if (opcoes?.portariaId) {
+    alvos = alvos.filter((p) => p.id === opcoes.portariaId);
+  } else {
+    if (opcoes?.aPartirDe) {
+      alvos = alvos.filter((p) => p.dataAto >= opcoes.aPartirDe!);
+    }
+    if (opcoes?.apenasMecanicas) {
+      alvos = alvos.filter(
+        (p) =>
+          p.id.startsWith("sapl-fl-live-") ||
+          (p.observacoes || "").toLowerCase().includes("conferir dias de gozo")
+      );
+    }
+  }
+
+  const updStmt = db.prepare(
+    `UPDATE historico_ferias_licencas
+     SET periodo_id = ?, tipo = ?, data_json = ?, updated_at = ?
+     WHERE id = ?`
+  );
+
+  const resultados: ResultadoReanalisePortariaIA[] = [];
+  const afetados = new Set<string>();
+
+  for (const pt of alvos) {
+    const emp = empMap.get(pt.employeeId);
+    if (!emp) continue;
+
+    const periodosEmp = listPeriodosFeriasLicencas(emp.id);
+    const antes = {
+      diasGozo: pt.diasGozo,
+      diasPecunia: pt.diasPecunia,
+      inicioGozo: pt.inicioGozo,
+      fimGozo: pt.fimGozo,
+      inicioAquisitivo: pt.inicioAquisitivo,
+      fimAquisitivo: pt.fimAquisitivo,
+      status: pt.status,
+    };
+
+    const analise = await analisarPortariaFeriasComIA({
+      numeroPortaria: pt.numeroPortaria,
+      dataAto: pt.dataAto,
+      ementa: pt.processoOuResumo,
+      observacaoSapl: pt.observacoes,
+      urlPdf: pt.urlPdf,
+      tipoSugerido: pt.tipo,
+      servidorNome: emp.nome,
+      periodosDoServidor: periodosEmp,
+    });
+
+    let periodoIdFinal = analise.periodoIdSugerido;
+    let inicioAqFinal = analise.inicioAquisitivo || pt.inicioAquisitivo;
+    let fimAqFinal = analise.fimAquisitivo || pt.fimAquisitivo;
+
+    if (!periodoIdFinal && analise.inicioAquisitivo) {
+      const novoPer = upsertPeriodoFeriasLicenca(
+        {
+          employeeId: emp.id,
+          tipo: analise.tipo,
+          inicioAquisitivo: analise.inicioAquisitivo,
+          fimAquisitivo: analise.fimAquisitivo || undefined,
+          observacoes: `Período criado automaticamente ao reler ${pt.numeroPortaria} com IA.`,
+        },
+        usuario
+      );
+      periodoIdFinal = novoPer.id;
+      inicioAqFinal = novoPer.inicioAquisitivo;
+      fimAqFinal = novoPer.fimAquisitivo;
+    }
+
+    const perObj = periodoIdFinal
+      ? listPeriodosFeriasLicencas(emp.id, analise.tipo).find((x) => x.id === periodoIdFinal)
+      : null;
+
+    const seloIa =
+      analise.origem === "GEMINI_IA"
+        ? `🤖 Lida por IA (${analise.modeloUsado || "Gemini"}): ${analise.resumoIa}`
+        : `⚠️ Leitura automática (regex): ${analise.resumoIa}`;
+
+    const obsLimpa = (pt.observacoes || "")
+      .replace(/•?\s*Importada automaticamente via API de Dados Abertos do SAPL[^•]*/gi, "")
+      .replace(/•?\s*🤖 Lida por IA[^•]*/gi, "")
+      .replace(/•?\s*⚠️ Leitura automática[^•]*/gi, "")
+      .trim();
+
+    const atualizada: RegistroPortariaFeriasLicenca = {
+      ...pt,
+      tipo: analise.tipo,
+      periodoId: perObj?.id || pt.periodoId || null,
+      inicioAquisitivo: analise.inicioAquisitivo || perObj?.inicioAquisitivo || inicioAqFinal,
+      fimAquisitivo: analise.fimAquisitivo || perObj?.fimAquisitivo || fimAqFinal,
+      inicioGozo: analise.inicioGozo || pt.inicioGozo,
+      fimGozo: analise.fimGozo || analise.inicioGozo || pt.fimGozo,
+      diasGozo: analise.diasGozo,
+      diasPecunia: analise.diasPecunia,
+      saldoRemanescenteAposAto: analise.saldoRemanescenteAposAto,
+      antecipacao13: analise.antecipacao13,
+      status: analise.status,
+      observacoes: [obsLimpa, seloIa].filter(Boolean).join(" • "),
+      updatedAt: now,
+    };
+
+    updStmt.run(
+      atualizada.periodoId || null,
+      atualizada.tipo,
+      JSON.stringify(atualizada),
+      now,
+      atualizada.id
+    );
+
+    afetados.add(emp.id);
+
+    const depois = {
+      diasGozo: atualizada.diasGozo,
+      diasPecunia: atualizada.diasPecunia,
+      inicioGozo: atualizada.inicioGozo,
+      fimGozo: atualizada.fimGozo,
+      inicioAquisitivo: atualizada.inicioAquisitivo,
+      fimAquisitivo: atualizada.fimAquisitivo,
+      status: atualizada.status,
+      saldoRemanescenteAposAto: atualizada.saldoRemanescenteAposAto ?? null,
+      antecipacao13: Boolean(atualizada.antecipacao13),
+    };
+
+    const mudou =
+      antes.diasGozo !== depois.diasGozo ||
+      antes.diasPecunia !== depois.diasPecunia ||
+      antes.inicioGozo !== depois.inicioGozo ||
+      antes.fimGozo !== depois.fimGozo ||
+      antes.inicioAquisitivo !== depois.inicioAquisitivo ||
+      antes.status !== depois.status;
+
+    resultados.push({
+      portariaId: atualizada.id,
+      numeroPortaria: atualizada.numeroPortaria,
+      servidorNome: emp.nome,
+      origem: analise.origem,
+      modeloUsado: analise.modeloUsado,
+      antes,
+      depois,
+      resumoIa: analise.resumoIa,
+      mudou,
+    });
+  }
+
+  for (const empId of afetados) {
+    reconciliarPeriodosDoServidor(empId);
+  }
+
+  const qtdMudou = resultados.filter((r) => r.mudou).length;
+  logAudit(
+    "REANALISAR_FERIAS_IA",
+    "historico_ferias_licencas",
+    `${resultados.length} portaria(s) lida(s) por IA (${qtdMudou} ajustada(s) e saldos recalculados).`,
+    usuario
+  );
+
+  return resultados;
 }
 
 export function getPainelFeriasLicencas(employeeId?: string) {

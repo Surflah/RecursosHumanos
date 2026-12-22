@@ -481,6 +481,46 @@ function FeriasLicencasContent() {
     }
   }
 
+  async function handleReanalisarIa(portariaId?: string) {
+    setSincronizandoSapl(true);
+    setFeedback(null);
+    try {
+      const payload = portariaId
+        ? { acao: "reanalisar_ia", portariaId }
+        : { acao: "reanalisar_ia", aPartirDe: "2026-11-01" };
+      const res = await fetch("/api/ferias-licencas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Erro ao ler portarias com IA.");
+      setPeriodos(json.periodos || []);
+      setPortarias(json.portarias || []);
+      setAlertas(json.alertas || []);
+      const lista = (json.resultados || []) as Array<{
+        numeroPortaria: string;
+        mudou: boolean;
+        origem: string;
+        antes: { diasGozo: number; diasPecunia: number };
+        depois: { diasGozo: number; diasPecunia: number };
+      }>;
+      const ajustadas = lista.filter((r) => r.mudou).length;
+      const viaIa = lista.filter((r) => r.origem === "GEMINI_IA").length;
+      setFeedback({
+        tipo: "ok",
+        texto: `Leitura por IA concluída: ${lista.length} portaria(s) verificada(s) (${viaIa} via Gemini), ${ajustadas} corrigida(s) e saldos recalculados automaticamente.`,
+      });
+    } catch (err) {
+      setFeedback({
+        tipo: "erro",
+        texto: err instanceof Error ? err.message : "Falha ao reanalisar portarias com IA.",
+      });
+    } finally {
+      setSincronizandoSapl(false);
+    }
+  }
+
   async function handleSincronizarSapl() {
     setSincronizandoSapl(true);
     setFeedback(null);
@@ -540,7 +580,15 @@ function FeriasLicencasContent() {
             onClick={handleSincronizarSapl}
             disabled={sincronizandoSapl}
           >
-            {sincronizandoSapl ? "⏳ Consultando SAPL..." : "🔄 Sincronizar SAPL Online"}
+            {sincronizandoSapl ? "⏳ Lendo SAPL c/ IA..." : "🔄 Sincronizar SAPL (c/ IA)"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => void handleReanalisarIa()}
+            disabled={sincronizandoSapl}
+          >
+            🤖 Reanalisar Recentes c/ IA
           </button>
           <button
             type="button"
@@ -1619,7 +1667,18 @@ function FeriasLicencasContent() {
                           </div>
                         </td>
                         <td data-label="Ações" className="text-right">
-                          <div style={{ display: "inline-flex", gap: "6px" }}>
+                          <div style={{ display: "inline-flex", gap: "6px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                            {pt.urlPdf && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-sm"
+                                disabled={sincronizandoSapl}
+                                onClick={() => void handleReanalisarIa(pt.id)}
+                                title="Baixar PDF oficial do SAPL e extrair dias/datas com IA"
+                              >
+                                🤖 IA
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="btn btn-secondary btn-sm"

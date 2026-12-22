@@ -4,6 +4,7 @@ import {
   deletePeriodoFeriasLicenca,
   deletePortariaFeriasLicenca,
   getPainelFeriasLicencas,
+  reanalisarPortariasFeriasComIA,
   salvarAnotacaoLimitePeriodo,
   sincronizarFeriasLicencasSaplOnline,
   upsertPeriodoFeriasLicenca,
@@ -95,6 +96,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       sync: syncRes,
+      ...getPainelFeriasLicencas(),
+    });
+  }
+
+  if (acao === "reanalisar_ia") {
+    const portariaId = body.portariaId ? String(body.portariaId) : undefined;
+    const aPartirDe = body.aPartirDe ? String(body.aPartirDe) : undefined;
+    const apenasMecanicas =
+      typeof body.apenasMecanicas === "boolean" ? body.apenasMecanicas : undefined;
+
+    const resultados = await reanalisarPortariasFeriasComIA(session.username, {
+      portariaId,
+      aPartirDe,
+      apenasMecanicas,
+    });
+    return NextResponse.json({
+      ok: true,
+      resultados,
       ...getPainelFeriasLicencas(),
     });
   }
