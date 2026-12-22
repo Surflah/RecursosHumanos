@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   CategoriaEvolucaoVerba,
+  ConfiguracaoAlertasEmail,
   ConfiguracaoGeralFolha,
   Employee,
   EmprestimoConsignado,
@@ -1677,95 +1678,149 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
     totalAcervoCurado++;
   }
 
-  // Consulta ao vivo a API de Dados Abertos do SAPL para capturar novas portarias publicadas
-  const urlsJaRegistradas = new Set(
+  // Consulta ao vivo a API de Dados Abertos do SAPL (ano atual e anterior, paginando)
+  const chavesJaRegistradas = new Set(
     listHistoricoEvolucoes()
-      .map((h) => h.urlSapl)
-      .filter(Boolean)
+      .filter((h) => h.urlSapl)
+      .map((h) => `${h.urlSapl}|${h.categoria}`)
   );
 
   let novasPortariasDetectadas = 0;
   try {
-    const resp = await fetch(
-      "https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&page_size=100",
-      {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(12000),
+    const anoAtual = new Date().getFullYear();
+    const anosConsultar = [anoAtual, anoAtual - 1];
+    const todasPortariasSapl: Array<{
+      id: number;
+      numero: string;
+      ano: number;
+      data: string;
+      ementa: string;
+      observacao?: string;
+      texto_integral?: string | null;
+    }> = [];
+
+    for (const anoConsulta of anosConsultar) {
+      for (let page = 1; page <= 3; page++) {
+        const resp = await fetch(
+          `https://sapl.itapoa.sc.leg.br/api/norma/normajuridica/?tipo=6&ano=${anoConsulta}&page_size=100&page=${page}`,
+          {
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12000),
+          }
+        );
+        if (!resp.ok) break;
+        const data = (await resp.json()) as {
+          pagination?: { next_page?: number | null };
+          results?: Array<{
+            id: number;
+            numero: string;
+            ano: number;
+            data: string;
+            ementa: string;
+            observacao?: string;
+            texto_integral?: string | null;
+          }>;
+        };
+        const results = data.results || [];
+        todasPortariasSapl.push(...results);
+        if (!data.pagination?.next_page) break;
       }
-    );
-    if (resp.ok) {
-      const data = (await resp.json()) as {
-        results?: Array<{
-          id: number;
-          numero: string;
-          ano: number;
-          data: string;
-          ementa: string;
-          observacao?: string;
-          texto_integral?: string | null;
-        }>;
-      };
-      const results = data.results || [];
+    }
 
-      for (const p of results) {
-        const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
-        if (urlsJaRegistradas.has(urlSapl)) continue;
+    for (const p of todasPortariasSapl) {
+      const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
+      const emNorm = normalizarTextoBusca(p.ementa || "");
+      if (
+        emNorm.includes("ferias") ||
+        emNorm.includes("licenca premio") ||
+        emNorm.includes("licenca-premio") ||
+        emNorm.includes("ponto facultativo") ||
+        emNorm.includes("estagio probatorio")
+      ) {
+        continue;
+      }
 
-        const emNorm = normalizarTextoBusca(p.ementa || "");
-        if (
-          emNorm.includes("ferias") ||
-          emNorm.includes("licenca premio") ||
-          emNorm.includes("licenca-premio") ||
-          emNorm.includes("ponto facultativo") ||
-          emNorm.includes("estagio probatorio")
-        ) {
-          continue;
+      for (const emp of employees) {
+        const nomeNorm = normalizarTextoBusca(emp.nome);
+        if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
+
+        const registrosParaSalvar: Array<{
+          suffix: string;
+          cat: CategoriaEvolucaoVerba;
+          refAnt: number;
+          refNov: number;
+          codAux: string | null;
+        }> = [];
+
+        if (emNorm.includes("capacitacao")) {
+          registrosParaSalvar.push({
+            suffix: "cap",
+            cat: "CAPACITACAO",
+            refAnt: emp.capacitacaoPct,
+            refNov: emp.capacitacaoPct + 2,
+            codAux: null,
+          });
         }
-
-        for (const emp of employees) {
-          const nomeNorm = normalizarTextoBusca(emp.nome);
-          if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
-
-          let cat: CategoriaEvolucaoVerba | null = null;
-          let refAnt = 0;
-          let refNov = 1;
-          let codAux: string | null = null;
-
-          if (emNorm.includes("capacitacao")) {
-            cat = "CAPACITACAO";
-            refAnt = emp.capacitacaoPct;
-            refNov = emp.capacitacaoPct + 2;
-          } else if (emNorm.includes("anuenio") || emNorm.includes("progressao")) {
-            cat = "ANUENIO";
-            refAnt = emp.anuenioPct;
-            refNov = emp.anuenioPct;
-          } else if (emNorm.includes("responsavel pelo setor") || emNorm.includes("funcao gratificada")) {
-            cat = "FUNCAO_GRATIFICADA";
-            codAux = emp.funcaoGratificadaCodigo || "FG-03";
-            refNov = codAux === "FG-01" ? 2879.09 : 1919.36;
-          } else if (
-            emNorm.includes("nomeia") ||
+        if (emNorm.includes("progressao")) {
+          registrosParaSalvar.push({
+            suffix: "prog",
+            cat: "PROGRESSAO",
+            refAnt: emp.nivelProgressao,
+            refNov: emp.nivelProgressao,
+            codAux: null,
+          });
+        }
+        if (emNorm.includes("anuenio") || emNorm.includes("adicional por tempo de servico")) {
+          registrosParaSalvar.push({
+            suffix: "anu",
+            cat: "ANUENIO",
+            refAnt: emp.anuenioPct,
+            refNov: emp.anuenioPct,
+            codAux: null,
+          });
+        }
+        if (emNorm.includes("responsavel pelo setor") || emNorm.includes("funcao gratificada")) {
+          const codAux = emp.funcaoGratificadaCodigo || "FG-03";
+          registrosParaSalvar.push({
+            suffix: "fg",
+            cat: "FUNCAO_GRATIFICADA",
+            refAnt: 0,
+            refNov: codAux === "FG-01" ? 2879.09 : 1919.36,
+            codAux,
+          });
+        }
+        if (
+          registrosParaSalvar.length === 0 &&
+          (emNorm.includes("nomeia") ||
             emNorm.includes("exonera") ||
             emNorm.includes("posse") ||
-            emNorm.includes("entrada em exercicio")
-          ) {
-            cat = "NOMEACAO_POSSE";
-          }
+            emNorm.includes("entrada em exercicio"))
+        ) {
+          registrosParaSalvar.push({
+            suffix: "nom",
+            cat: "NOMEACAO_POSSE",
+            refAnt: 0,
+            refNov: 1,
+            codAux: null,
+          });
+        }
 
-          if (!cat) continue;
+        const comp = (p.data || "2026-11").slice(0, 7);
+        for (const reg of registrosParaSalvar) {
+          const chaveUnica = `${urlSapl}|${reg.cat}`;
+          if (chavesJaRegistradas.has(chaveUnica)) continue;
 
-          const comp = (p.data || "2026-11").slice(0, 7);
           const novoItem: HistoricoEvolucaoVerba = {
-            id: `sapl-live-${p.id}-${emp.id}`,
+            id: `sapl-live-${p.id}-${emp.id}-${reg.suffix}`,
             employeeId: emp.id,
-            categoria: cat,
+            categoria: reg.cat,
             competenciaVigencia: comp,
             dataAto: p.data || `${comp}-01`,
             numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
             processoOuCurso: p.ementa,
-            referenciaAnterior: refAnt,
-            referenciaNova: refNov,
-            codigoAuxiliar: codAux,
+            referenciaAnterior: reg.refAnt,
+            referenciaNova: reg.refNov,
+            codigoAuxiliar: reg.codAux,
             status: "HISTORICO",
             observacoes: [
               p.observacao?.trim(),
@@ -1788,7 +1843,7 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
             JSON.stringify(novoItem),
             now
           );
-          urlsJaRegistradas.add(urlSapl);
+          chavesJaRegistradas.add(chaveUnica);
           novasPortariasDetectadas++;
         }
       }
@@ -2346,4 +2401,48 @@ export function getPainelParecerContabilCat() {
     processos,
     tables,
   };
+}
+
+export const DEFAULT_CONFIG_ALERTAS_EMAIL: ConfiguracaoAlertasEmail = {
+  ativo: true,
+  remetenteEmail: "controleinterno@camaraitapoa.sc.gov.br",
+  remetenteNome: "Controle Interno — Câmara Municipal de Itapoá",
+  destinatarios: [
+    "anapaula@camaraitapoa.sc.gov.br",
+    "elisama@camaraitapoa.sc.gov.br",
+  ],
+  copiaCc: [],
+  diaEnvioMes: 1,
+  horaEnvio: "08:00",
+  mesesRetroativosVerificacaoSapl: 6,
+  mesesAntecedencia: 2,
+  enviarMesmoSemPendencias: false,
+  ultimoEnvioCompetencia: null,
+  ultimoEnvioEm: null,
+  ultimoEnvioStatus: null,
+  ultimoEnvioResumo: null,
+};
+
+export function getConfigAlertasEmail(): ConfiguracaoAlertasEmail {
+  const saved = getSettingJson<Partial<ConfiguracaoAlertasEmail>>(
+    "config_alertas_email",
+    {}
+  );
+  return {
+    ...DEFAULT_CONFIG_ALERTAS_EMAIL,
+    ...saved,
+    destinatarios:
+      Array.isArray(saved.destinatarios) && saved.destinatarios.length > 0
+        ? saved.destinatarios
+        : DEFAULT_CONFIG_ALERTAS_EMAIL.destinatarios,
+    copiaCc: Array.isArray(saved.copiaCc) ? saved.copiaCc : [],
+  };
+}
+
+export function saveConfigAlertasEmail(
+  cfg: ConfiguracaoAlertasEmail,
+  usuario: string
+): ConfiguracaoAlertasEmail {
+  saveSettingJson("config_alertas_email", cfg, usuario);
+  return cfg;
 }

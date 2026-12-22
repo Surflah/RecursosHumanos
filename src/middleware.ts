@@ -15,7 +15,8 @@ export async function middleware(req: NextRequest) {
     pathname === "/brasao-camara.png" ||
     pathname === "/login" ||
     pathname === "/api/auth/login" ||
-    pathname === "/api/auth/logout"
+    pathname === "/api/auth/logout" ||
+    pathname === "/api/alertas-email/cron"
   ) {
     return NextResponse.next();
   }

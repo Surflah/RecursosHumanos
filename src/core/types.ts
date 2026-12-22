@@ -595,3 +595,20 @@ export interface ProcessoParecerCat {
   itens: ItemRequerimentoCat[];
   updatedAt?: string;
 }
+
+export interface ConfiguracaoAlertasEmail {
+  ativo: boolean;
+  remetenteEmail: string;
+  remetenteNome: string;
+  destinatarios: string[];
+  copiaCc: string[];
+  diaEnvioMes: number;
+  horaEnvio: string;
+  mesesRetroativosVerificacaoSapl: number;
+  mesesAntecedencia: number;
+  enviarMesmoSemPendencias: boolean;
+  ultimoEnvioCompetencia: string | null;
+  ultimoEnvioEm: string | null;
+  ultimoEnvioStatus: "OK" | "ERRO" | null;
+  ultimoEnvioResumo: string | null;
+}

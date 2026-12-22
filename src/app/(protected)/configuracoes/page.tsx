@@ -12,6 +12,7 @@ import {
 import { DEFAULT_CONFIG_FOLHA } from "@/core/seed-2026";
 import { formatCurrency } from "@/lib/formatters";
 import { round2 } from "@/core/payroll-engine";
+import ConfiguracaoAlertasEmailPanel from "@/components/ConfiguracaoAlertasEmailPanel";
 
 interface UserItem {
   id: string;
@@ -32,7 +33,7 @@ interface AuditItem {
 
 export default function ConfiguracoesPage() {
   const [aba, setAba] = useState<
-    "VERBAS" | "FG_SAUDE" | "TRIBUTOS" | "USUARIOS" | "AUDITORIA"
+    "VERBAS" | "FG_SAUDE" | "TRIBUTOS" | "EMAIL_ALERTAS" | "USUARIOS" | "AUDITORIA"
   >("VERBAS");
 
   const [config, setConfig] = useState<ConfiguracaoGeralFolha>(DEFAULT_CONFIG_FOLHA);
@@ -219,6 +220,13 @@ export default function ConfiguracoesPage() {
           onClick={() => setAba("TRIBUTOS")}
         >
           📊 Previdência (IPESI / INSS) &amp; Tabela IRRF 2026
+        </button>
+        <button
+          type="button"
+          className={`tab-btn ${aba === "EMAIL_ALERTAS" ? "active" : ""}`}
+          onClick={() => setAba("EMAIL_ALERTAS")}
+        >
+          📧 Alertas por E-mail (Portarias)
         </button>
         <button
           type="button"
@@ -1237,6 +1245,8 @@ export default function ConfiguracoesPage() {
             </form>
           </section>
         </div>
+      ) : aba === "EMAIL_ALERTAS" ? (
+        <ConfiguracaoAlertasEmailPanel />
       ) : (
         <section className="card">
           <h2 style={{ fontSize: "1.08rem", fontWeight: 800, marginBottom: "12px" }}>

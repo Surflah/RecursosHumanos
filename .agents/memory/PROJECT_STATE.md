@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
 - **Última Atualização**: 2026-12-22
-- **Fase Atual**: **Em Produção v1.7 (Reconciliador Automático de PDF IPM em `/dossie` + Parecer Contábil & Financeiro LRF/CAT alinhado à Res. nº 07/2014 e RGF 2026 + Assinatura `[assinado digitalmente]` + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM com Upload de PDF (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil`)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
+- **Fase Atual**: **Em Produção v1.8 (Alertas Mensais por E-mail de Portarias c/ Sync SAPL + Reconciliador Automático de PDF IPM em `/dossie` + Parecer Contábil & Financeiro LRF/CAT)** — Folha Mensal (`100,00%` exata com `11/2026`), Alertas Mensais por E-mail (`/configuracoes`), Conferência IPM com Upload de PDF (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil`)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`
@@ -16,4 +16,4 @@
 4. **Controle de Férias & Licença-Prêmio (`/ferias-licencas`)**: Períodos aquisitivos e concessivos (Arts. 60–68 e 106–112 da LC nº 44/2014), 147 concessões importadas do SAPL, alertas automáticos de prazo concessivo e limite anti-dobra (Art. 61 c/c Art. 67), anotação de data limite e observações pelo RH, sincronização online com o SAPL e simulador financeiro (Adicional de `1/2` Art. 63 + Abono `1/3` Art. 60 §1º + Pecúnia LP Art. 110).
 5. **Padrões & Progressão (`/padroes`)**: Padrão 7 vinculado automaticamente a Capacitação, Formações Acadêmicas e Auxílio Alimentação (`14%` do Padrão 7) + Matriz das 15 classes I–XV com `% Acumulado` travado por lei (`Art. 2º da LC nº 76/2019`) + Simulador RGA %.
 6. **Simulador de 13º Salário (`/decimo-terceiro`)**: Exclusivo para Efetivos e Comissionados (Vereadores/Agentes Políticos excluídos), com cálculo de avos, 1ª e 2ª parcelas, INSS/IPESI, IRRF exclusivo 2026 e encargos patronais.
-7. **Servidores & Rotativos (`/servidores`), Configurações (`/configuracoes`) e Impressão A4 (`/imprimir`)**.
+7. **Servidores & Rotativos (`/servidores`), Configurações (`/configuracoes` — inclui aba Alertas por E-mail de Portarias c/ sync SAPL e Gmail API OAuth2) e Impressão A4 (`/imprimir`)**.
