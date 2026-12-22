@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { analisarPortariaFeriasComIA } from "@/services/ferias-ia-parser";
+import { analisarPortariaEvolucaoComIA } from "@/services/evolucoes-ia-parser";
 import {
   CategoriaEvolucaoVerba,
   ConfiguracaoAlertasEmail,
@@ -1653,6 +1654,13 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
   const employees = listEmployees(true);
   const existingEmpIds = new Set(employees.map((e) => e.id));
 
+  const insertSeedStmt = db.prepare(
+    `INSERT INTO historico_evolucoes
+     (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO NOTHING`
+  );
+
   const upsertStmt = db.prepare(
     `INSERT INTO historico_evolucoes
      (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
@@ -1668,7 +1676,7 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
   let totalAcervoCurado = 0;
   for (const item of SEED_HISTORICO_PORTARIAS_SAPL) {
     if (!existingEmpIds.has(item.employeeId)) continue;
-    upsertStmt.run(
+    insertSeedStmt.run(
       item.id,
       item.employeeId,
       item.categoria,
@@ -1680,13 +1688,18 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
   }
 
   // Consulta ao vivo a API de Dados Abertos do SAPL (ano atual e anterior, paginando)
+  const historicoAtual = listHistoricoEvolucoes();
+  const urlsJaRegistradas = new Set(
+    historicoAtual.map((h) => h.urlSapl).filter(Boolean)
+  );
   const chavesJaRegistradas = new Set(
-    listHistoricoEvolucoes()
+    historicoAtual
       .filter((h) => h.urlSapl)
       .map((h) => `${h.urlSapl}|${h.categoria}`)
   );
 
   let novasPortariasDetectadas = 0;
+  let lidasPorIa = 0;
   try {
     const anoAtual = new Date().getFullYear();
     const anosConsultar = [anoAtual, anoAtual - 1];
@@ -1730,109 +1743,90 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
 
     for (const p of todasPortariasSapl) {
       const urlSapl = `https://sapl.itapoa.sc.leg.br/norma/${p.id}`;
+      // Não gasta chamadas de IA para portarias já importadas
+      if (urlsJaRegistradas.has(urlSapl)) continue;
+
       const emNorm = normalizarTextoBusca(p.ementa || "");
       if (
         emNorm.includes("ferias") ||
         emNorm.includes("licenca premio") ||
         emNorm.includes("licenca-premio") ||
         emNorm.includes("ponto facultativo") ||
-        emNorm.includes("estagio probatorio")
+        emNorm.includes("estagio probatorio") ||
+        emNorm.includes("substituicao") ||
+        emNorm.includes("substituir")
       ) {
         continue;
       }
+
+      // Pré-filtro rápido por termos de carreira/verba/pessoal antes de acionar a IA
+      const pareceAtoPessoal =
+        emNorm.includes("capacitacao") ||
+        emNorm.includes("progressao") ||
+        emNorm.includes("anuenio") ||
+        emNorm.includes("adicional") ||
+        emNorm.includes("formacao") ||
+        emNorm.includes("graduacao") ||
+        emNorm.includes("especializacao") ||
+        emNorm.includes("pos-graduacao") ||
+        emNorm.includes("mestrado") ||
+        emNorm.includes("doutorado") ||
+        emNorm.includes("funcao gratificada") ||
+        emNorm.includes("responsavel pelo setor") ||
+        emNorm.includes("abono de permanencia") ||
+        emNorm.includes("auxilio saude") ||
+        emNorm.includes("nomeia") ||
+        emNorm.includes("exonera") ||
+        emNorm.includes("posse") ||
+        emNorm.includes("entrada em exercicio");
+
+      if (!pareceAtoPessoal) continue;
 
       for (const emp of employees) {
         const nomeNorm = normalizarTextoBusca(emp.nome);
         if (!nomeNorm || !emNorm.includes(nomeNorm)) continue;
 
-        const registrosParaSalvar: Array<{
-          suffix: string;
-          cat: CategoriaEvolucaoVerba;
-          refAnt: number;
-          refNov: number;
-          codAux: string | null;
-        }> = [];
+        const urlPdf = p.texto_integral
+          ? p.texto_integral.replace("http://", "https://")
+          : null;
 
-        if (emNorm.includes("capacitacao")) {
-          registrosParaSalvar.push({
-            suffix: "cap",
-            cat: "CAPACITACAO",
-            refAnt: emp.capacitacaoPct,
-            refNov: emp.capacitacaoPct + 2,
-            codAux: null,
-          });
-        }
-        if (emNorm.includes("progressao")) {
-          registrosParaSalvar.push({
-            suffix: "prog",
-            cat: "PROGRESSAO",
-            refAnt: emp.nivelProgressao,
-            refNov: emp.nivelProgressao,
-            codAux: null,
-          });
-        }
-        if (emNorm.includes("anuenio") || emNorm.includes("adicional por tempo de servico")) {
-          registrosParaSalvar.push({
-            suffix: "anu",
-            cat: "ANUENIO",
-            refAnt: emp.anuenioPct,
-            refNov: emp.anuenioPct,
-            codAux: null,
-          });
-        }
-        if (emNorm.includes("responsavel pelo setor") || emNorm.includes("funcao gratificada")) {
-          const codAux = emp.funcaoGratificadaCodigo || "FG-03";
-          registrosParaSalvar.push({
-            suffix: "fg",
-            cat: "FUNCAO_GRATIFICADA",
-            refAnt: 0,
-            refNov: codAux === "FG-01" ? 2879.09 : 1919.36,
-            codAux,
-          });
-        }
-        if (
-          registrosParaSalvar.length === 0 &&
-          (emNorm.includes("nomeia") ||
-            emNorm.includes("exonera") ||
-            emNorm.includes("posse") ||
-            emNorm.includes("entrada em exercicio"))
-        ) {
-          registrosParaSalvar.push({
-            suffix: "nom",
-            cat: "NOMEACAO_POSSE",
-            refAnt: 0,
-            refNov: 1,
-            codAux: null,
-          });
-        }
+        const analise = await analisarPortariaEvolucaoComIA({
+          numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
+          dataAto: p.data || now.slice(0, 10),
+          ementa: p.ementa,
+          observacaoSapl: p.observacao,
+          urlPdf,
+          employee: emp,
+        });
 
-        const comp = (p.data || "2026-11").slice(0, 7);
-        for (const reg of registrosParaSalvar) {
-          const chaveUnica = `${urlSapl}|${reg.cat}`;
+        if (analise.origem === "GEMINI_IA") lidasPorIa++;
+
+        for (const it of analise.itens) {
+          const chaveUnica = `${urlSapl}|${it.categoria}`;
           if (chavesJaRegistradas.has(chaveUnica)) continue;
 
+          const seloLeitura =
+            analise.origem === "GEMINI_IA"
+              ? `🤖 Lida por IA (${analise.modeloUsado || "Gemini"}): ${it.resumoIa}`
+              : `⚠️ Leitura automática (regex): ${it.resumoIa}`;
+
           const novoItem: HistoricoEvolucaoVerba = {
-            id: `sapl-live-${p.id}-${emp.id}-${reg.suffix}`,
+            id: `sapl-live-${p.id}-${emp.id}-${it.categoria.toLowerCase()}`,
             employeeId: emp.id,
-            categoria: reg.cat,
-            competenciaVigencia: comp,
-            dataAto: p.data || `${comp}-01`,
+            categoria: it.categoria,
+            competenciaVigencia: it.competenciaVigencia,
+            dataAto: it.dataAto,
             numeroPortaria: `Portaria nº ${p.numero}/${p.ano}`,
-            processoOuCurso: p.ementa,
-            referenciaAnterior: reg.refAnt,
-            referenciaNova: reg.refNov,
-            codigoAuxiliar: reg.codAux,
-            status: "HISTORICO",
-            observacoes: [
-              p.observacao?.trim(),
-              "Importada automaticamente via API de Dados Abertos do SAPL.",
-            ]
+            processoOuCurso: it.processoOuCurso || p.ementa,
+            referenciaAnterior: it.referenciaAnterior,
+            referenciaNova: it.referenciaNova,
+            codigoAuxiliar: it.codigoAuxiliar,
+            status: it.status,
+            observacoes: [p.observacao?.trim(), seloLeitura]
               .filter(Boolean)
               .join(" • "),
             urlSapl,
-            urlPdf: p.texto_integral
-              ? p.texto_integral.replace("http://", "https://")
-              : null,
+            urlPdf,
             updatedAt: now,
           };
 
@@ -1845,6 +1839,7 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
             now
           );
           chavesJaRegistradas.add(chaveUnica);
+          urlsJaRegistradas.add(urlSapl);
           novasPortariasDetectadas++;
         }
       }
@@ -1856,11 +1851,137 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
   logAudit(
     "SINCRONIZAR_SAPL",
     "historico_evolucoes",
-    `Acervo oficial SAPL sincronizado (${totalAcervoCurado} registros oficiais, ${novasPortariasDetectadas} novas portarias detectadas).`,
+    `Acervo oficial SAPL sincronizado (${totalAcervoCurado} registros oficiais, ${novasPortariasDetectadas} novas portarias detectadas, ${lidasPorIa} lidas por IA).`,
     usuario
   );
 
   return { totalAcervoCurado, novasPortariasDetectadas };
+}
+
+export interface ResultadoReanaliseEvolucaoIA {
+  registroId: string;
+  numeroPortaria: string;
+  servidorNome: string;
+  origem: "GEMINI_IA" | "REGEX_FALLBACK";
+  modeloUsado: string | null;
+  mudou: boolean;
+  resumoIa: string;
+}
+
+export async function reanalisarEvolucoesSaplComIA(
+  usuario: string,
+  opcoes?: { registroId?: string; aPartirDe?: string }
+): Promise<ResultadoReanaliseEvolucaoIA[]> {
+  const db = getDb();
+  const now = new Date().toISOString();
+  const employees = listEmployees(true);
+  const empMap = new Map(employees.map((e) => [e.id, e]));
+
+  let alvos = listHistoricoEvolucoes().filter((h) => Boolean(h.urlPdf));
+  if (opcoes?.registroId) {
+    alvos = alvos.filter((h) => h.id === opcoes.registroId);
+  } else if (opcoes?.aPartirDe) {
+    alvos = alvos.filter((h) => h.dataAto >= opcoes.aPartirDe!);
+  }
+
+  const updStmt = db.prepare(
+    `UPDATE historico_evolucoes
+     SET categoria = ?, competencia_vigencia = ?, data_json = ?, updated_at = ?
+     WHERE id = ?`
+  );
+
+  const resultados: ResultadoReanaliseEvolucaoIA[] = [];
+
+  for (const reg of alvos) {
+    const emp = empMap.get(reg.employeeId);
+    if (!emp) continue;
+
+    const analise = await analisarPortariaEvolucaoComIA({
+      numeroPortaria: reg.numeroPortaria,
+      dataAto: reg.dataAto,
+      ementa: reg.processoOuCurso,
+      observacaoSapl: reg.observacoes,
+      urlPdf: reg.urlPdf,
+      employee: emp,
+    });
+
+    const matchItem =
+      analise.itens.find((it) => it.categoria === reg.categoria) ||
+      analise.itens[0];
+
+    if (!matchItem) {
+      resultados.push({
+        registroId: reg.id,
+        numeroPortaria: reg.numeroPortaria,
+        servidorNome: emp.nome,
+        origem: analise.origem,
+        modeloUsado: analise.modeloUsado,
+        mudou: false,
+        resumoIa: "Sem alteração detectada no PDF.",
+      });
+      continue;
+    }
+
+    const seloIa =
+      analise.origem === "GEMINI_IA"
+        ? `🤖 Lida por IA (${analise.modeloUsado || "Gemini"}): ${matchItem.resumoIa}`
+        : `⚠️ Leitura automática (regex): ${matchItem.resumoIa}`;
+
+    const obsLimpa = (reg.observacoes || "")
+      .replace(/•?\s*Importada automaticamente via API de Dados Abertos do SAPL[^•]*/gi, "")
+      .replace(/•?\s*🤖 Lida por IA[^•]*/gi, "")
+      .replace(/•?\s*⚠️ Leitura automática[^•]*/gi, "")
+      .trim();
+
+    const atualizado: HistoricoEvolucaoVerba = {
+      ...reg,
+      categoria: matchItem.categoria,
+      competenciaVigencia: matchItem.competenciaVigencia,
+      dataAto: matchItem.dataAto,
+      referenciaAnterior: matchItem.referenciaAnterior,
+      referenciaNova: matchItem.referenciaNova,
+      codigoAuxiliar: matchItem.codigoAuxiliar,
+      processoOuCurso: matchItem.processoOuCurso || reg.processoOuCurso,
+      status: matchItem.status,
+      observacoes: [obsLimpa, seloIa].filter(Boolean).join(" • "),
+      updatedAt: now,
+    };
+
+    const mudou =
+      reg.categoria !== atualizado.categoria ||
+      reg.competenciaVigencia !== atualizado.competenciaVigencia ||
+      reg.referenciaAnterior !== atualizado.referenciaAnterior ||
+      reg.referenciaNova !== atualizado.referenciaNova ||
+      reg.codigoAuxiliar !== atualizado.codigoAuxiliar ||
+      reg.status !== atualizado.status;
+
+    updStmt.run(
+      atualizado.categoria,
+      atualizado.competenciaVigencia,
+      JSON.stringify(atualizado),
+      now,
+      atualizado.id
+    );
+
+    resultados.push({
+      registroId: atualizado.id,
+      numeroPortaria: atualizado.numeroPortaria,
+      servidorNome: emp.nome,
+      origem: analise.origem,
+      modeloUsado: analise.modeloUsado,
+      mudou,
+      resumoIa: matchItem.resumoIa,
+    });
+  }
+
+  logAudit(
+    "REANALISAR_EVOLUCOES_IA",
+    "historico_evolucoes",
+    `${resultados.length} portaria(s) de evolução/carreira lida(s) por IA (${resultados.filter((r) => r.mudou).length} atualizada(s)).`,
+    usuario
+  );
+
+  return resultados;
 }
 
 export function listPeriodosFeriasLicencas(

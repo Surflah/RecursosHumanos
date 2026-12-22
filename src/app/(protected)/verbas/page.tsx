@@ -445,6 +445,38 @@ function VerbasPortariasContent() {
     }
   }
 
+  async function reanalisarIa(registroId?: string) {
+    setSyncingSapl(true);
+    setMsg(null);
+    try {
+      const payload = registroId
+        ? { acao: "reanalisar_ia", registroId, competencia: competenciaBase }
+        : { acao: "reanalisar_ia", aPartirDe: "2026-10-01", competencia: competenciaBase };
+      const res = await fetch("/api/evolucoes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setHistorico(data.historico || []);
+        setEmployees(data.employees || []);
+        setHolerites(data.holeritesAtuais || []);
+        const lista = (data.resultados || []) as Array<{ mudou: boolean; origem: string }>;
+        const ajustadas = lista.filter((r) => r.mudou).length;
+        const viaIa = lista.filter((r) => r.origem === "GEMINI_IA").length;
+        setMsg({
+          tipo: "ok",
+          texto: `Leitura por IA concluída: ${lista.length} portaria(s) verificada(s) (${viaIa} via Gemini), ${ajustadas} atualizada(s) com vigência/valores extraídos do PDF.`,
+        });
+      } else {
+        setMsg({ tipo: "erro", texto: data.error || "Erro ao ler portarias com IA." });
+      }
+    } finally {
+      setSyncingSapl(false);
+    }
+  }
+
   async function sincronizarComSapl() {
     setSyncingSapl(true);
     setMsg(null);
@@ -493,7 +525,15 @@ function VerbasPortariasContent() {
             disabled={syncingSapl}
             onClick={sincronizarComSapl}
           >
-            {syncingSapl ? "🔄 Consultando SAPL..." : "🔄 Sincronizar Portarias SAPL"}
+            {syncingSapl ? "🔄 Lendo SAPL c/ IA..." : "🔄 Sincronizar SAPL (c/ IA)"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={syncingSapl}
+            onClick={() => void reanalisarIa()}
+          >
+            🤖 Reanalisar Recentes c/ IA
           </button>
           <label htmlFor="comp-verba-ref" style={{ fontSize: "0.82rem", fontWeight: 700 }}>
             Conferir impacto na competência:
@@ -876,7 +916,18 @@ function VerbasPortariasContent() {
                           <span className="badge badge-slate">{item.status}</span>
                         </div>
 
-                        <div style={{ display: "flex", gap: "6px" }}>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                          {item.urlPdf && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              disabled={syncingSapl}
+                              onClick={() => void reanalisarIa(item.id)}
+                              title="Baixar PDF oficial do SAPL e reler vigência/valores com IA"
+                            >
+                              🤖 IA
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-secondary btn-sm"

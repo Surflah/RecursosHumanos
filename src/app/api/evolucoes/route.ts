@@ -7,6 +7,7 @@ import {
   listCompetencias,
   listEmployees,
   listHistoricoEvolucoes,
+  reanalisarEvolucoesSaplComIA,
   sincronizarPortariasSaplOnline,
   upsertHistoricoEvolucao,
 } from "@/services/db";
@@ -47,6 +48,24 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ok: true,
       syncInfo,
+      historico: listHistoricoEvolucoes(),
+      employees: listEmployees(true),
+      holeritesAtuais: folha.holerites,
+      resumoAtual: folha.resumo,
+    });
+  }
+
+  if (body.acao === "reanalisar_ia") {
+    const registroId = body.registroId ? String(body.registroId) : undefined;
+    const aPartirDe = body.aPartirDe ? String(body.aPartirDe) : undefined;
+    const resultados = await reanalisarEvolucoesSaplComIA(session.username, {
+      registroId,
+      aPartirDe,
+    });
+    const folha = calcularFolhaDaCompetencia(competencia);
+    return NextResponse.json({
+      ok: true,
+      resultados,
       historico: listHistoricoEvolucoes(),
       employees: listEmployees(true),
       holeritesAtuais: folha.holerites,

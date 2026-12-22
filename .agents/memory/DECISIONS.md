@@ -110,3 +110,12 @@
   2. Atualizado `sincronizarFeriasLicencasSaplOnline` em [`src/services/db.ts`](../../src/services/db.ts) para usar `ON CONFLICT(id) DO NOTHING` no seed (preservando ajustes manuais/IA), paginar ano atual e anterior no SAPL e analisar cada nova portaria com IA antes de reconciliar saldos. Criada `reanalisarPortariasFeriasComIA` e exposta via `acao: "reanalisar_ia"` em [`src/app/api/ferias-licencas/route.ts`](../../src/app/api/ferias-licencas/route.ts).
   3. Adicionados em [`/ferias-licencas`](../../src/app/(protected)/ferias-licencas/page.tsx) os botões **"🔄 Sincronizar SAPL (c/ IA)"**, **"🤖 Reanalisar Recentes c/ IA"** e **"🤖 IA"** individual por portaria com PDF.
 - **Impacto**: Elimina lançamentos mecânicos de `30 dias`, garantindo apuração precisa de gozo, abono pecuniário, períodos aquisitivos, antecipação de 13º e saldo remanescente.
+
+## ADR-014 — Extensão da Leitura por IA (Gemini) para Todas as Portarias de Carreira e Verbas (`/verbas`)
+- **Data**: 2026-12-22
+- **Contexto**: Após validar a leitura por IA em Férias/Licença-Prêmio (`10/10` exatas na VPS), o usuário solicitou estender o mesmo leitor inteligente para todos os tipos de portarias de pessoal (Anuênio, Progressão Funcional, Capacitação, Formações Acadêmicas, Função Gratificada, Abono de Permanência e Nomeação/Posse/Exoneração).
+- **Decisão**:
+  1. Criado [`src/services/evolucoes-ia-parser.ts`](../../src/services/evolucoes-ia-parser.ts) com `pdftotext -layout` + fallback multimodal `inlineData` PDF + Gemini (`gemini-flash-lite-latest` → `gemini-flash-latest` com retentativa 429) e fallback regex. Extrai `categoria`, `competenciaVigencia` real (inclusive efeitos retroativos *"a contar de..."*), `referenciaAnterior`/`referenciaNova`, `codigoAuxiliar` (FG-01/FG-03), `processoOuCurso`, `status` e `resumoIa`.
+  2. Integrado em `sincronizarPortariasSaplOnline` em [`src/services/db.ts`](../../src/services/db.ts) (preservando edições manuais/IA com `ON CONFLICT(id) DO NOTHING` no seed e pulando URLs já cadastradas para zero desperdício de cota). Como o cron mensal do e-mail de alertas chama essa função, ele também passa a usar IA automaticamente.
+  3. Criada `reanalisarEvolucoesSaplComIA` + `acao: "reanalisar_ia"` em [`src/app/api/evolucoes/route.ts`](../../src/app/api/evolucoes/route.ts) + botões em [`/verbas`](../../src/app/(protected)/verbas/page.tsx).
+- **Impacto**: Leitura unificada por IA para todas as portarias do SAPL (Férias, Licença-Prêmio, Anuênio, Progressão, Capacitação, Formação, FG e Nomeações).
