@@ -1762,6 +1762,7 @@ export async function sincronizarPortariasSaplOnline(usuario: string): Promise<{
       // Pré-filtro rápido por termos de carreira/verba/pessoal antes de acionar a IA
       const pareceAtoPessoal =
         emNorm.includes("capacitacao") ||
+        emNorm.includes("titulacao") ||
         emNorm.includes("progressao") ||
         emNorm.includes("anuenio") ||
         emNorm.includes("adicional") ||
@@ -1890,6 +1891,24 @@ export async function reanalisarEvolucoesSaplComIA(
      WHERE id = ?`
   );
 
+  const upsertExtraStmt = db.prepare(
+    `INSERT INTO historico_evolucoes
+     (id, employee_id, categoria, competencia_vigencia, data_json, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       employee_id = excluded.employee_id,
+       categoria = excluded.categoria,
+       competencia_vigencia = excluded.competencia_vigencia,
+       data_json = excluded.data_json,
+       updated_at = excluded.updated_at`
+  );
+
+  const chavesExistentes = new Set(
+    listHistoricoEvolucoes().map(
+      (h) => `${h.employeeId}|${h.urlSapl || h.numeroPortaria}|${h.categoria}`
+    )
+  );
+
   const resultados: ResultadoReanaliseEvolucaoIA[] = [];
 
   for (const reg of alvos) {
@@ -1947,7 +1966,7 @@ export async function reanalisarEvolucoesSaplComIA(
       updatedAt: now,
     };
 
-    const mudou =
+    const mudouPrincipal =
       reg.categoria !== atualizado.categoria ||
       reg.competenciaVigencia !== atualizado.competenciaVigencia ||
       reg.referenciaAnterior !== atualizado.referenciaAnterior ||
@@ -1962,6 +1981,54 @@ export async function reanalisarEvolucoesSaplComIA(
       now,
       atualizado.id
     );
+    chavesExistentes.add(`${emp.id}|${reg.urlSapl || reg.numeroPortaria}|${atualizado.categoria}`);
+
+    // Desdobra automaticamente benefícios adicionais encontrados na mesma portaria (ex.: Capacitação + Especialização!)
+    const idBaseMatch = (reg.urlSapl || "").match(/\/norma\/(\d+)/);
+    const idBase = idBaseMatch
+      ? idBaseMatch[1]
+      : reg.numeroPortaria.replace(/\D+/g, "") || randomUUID().slice(0, 8);
+    let extrasCriados = 0;
+
+    for (const extraItem of analise.itens) {
+      if (extraItem === matchItem) continue;
+      const chaveExtra = `${emp.id}|${reg.urlSapl || reg.numeroPortaria}|${extraItem.categoria}`;
+      if (chavesExistentes.has(chaveExtra)) continue;
+
+      const seloExtra =
+        analise.origem === "GEMINI_IA"
+          ? `🤖 Lida por IA (${analise.modeloUsado || "Gemini"}): ${extraItem.resumoIa}`
+          : `⚠️ Leitura automática (regex): ${extraItem.resumoIa}`;
+
+      const novoExtra: HistoricoEvolucaoVerba = {
+        id: `sapl-live-${idBase}-${emp.id}-${extraItem.categoria.toLowerCase()}`,
+        employeeId: emp.id,
+        categoria: extraItem.categoria,
+        competenciaVigencia: extraItem.competenciaVigencia,
+        dataAto: extraItem.dataAto,
+        numeroPortaria: reg.numeroPortaria,
+        processoOuCurso: extraItem.processoOuCurso || reg.processoOuCurso,
+        referenciaAnterior: extraItem.referenciaAnterior,
+        referenciaNova: extraItem.referenciaNova,
+        codigoAuxiliar: extraItem.codigoAuxiliar,
+        status: extraItem.status,
+        observacoes: [seloExtra, "Desdobrada automaticamente da mesma portaria."].join(" • "),
+        urlSapl: reg.urlSapl || null,
+        urlPdf: reg.urlPdf || null,
+        updatedAt: now,
+      };
+
+      upsertExtraStmt.run(
+        novoExtra.id,
+        novoExtra.employeeId,
+        novoExtra.categoria,
+        novoExtra.competenciaVigencia,
+        JSON.stringify(novoExtra),
+        now
+      );
+      chavesExistentes.add(chaveExtra);
+      extrasCriados++;
+    }
 
     resultados.push({
       registroId: atualizado.id,
@@ -1969,8 +2036,11 @@ export async function reanalisarEvolucoesSaplComIA(
       servidorNome: emp.nome,
       origem: analise.origem,
       modeloUsado: analise.modeloUsado,
-      mudou,
-      resumoIa: matchItem.resumoIa,
+      mudou: mudouPrincipal || extrasCriados > 0,
+      resumoIa:
+        extrasCriados > 0
+          ? `${matchItem.resumoIa} (+${extrasCriados} benefício(s) adicional(is) desdobrado(s) da mesma portaria!)`
+          : matchItem.resumoIa,
     });
   }
 

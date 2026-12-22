@@ -375,11 +375,12 @@ REGRAS LEGAIS E CATEGORIAS PERMITIDAS:
 
 INSTRUÇÕES CRÍTICAS:
 1. Extraia a **competenciaVigencia** real ("YYYY-MM") com base na cláusula de efeitos ("a contar de DD/MM/AAAA", "com efeitos financeiros a partir de..."). Só use o mês da data do ato se não houver data de efeito especificada.
-2. Se a mesma portaria conceder MAIS DE UM benefício ao servidor (ex.: Anuênio e Progressão), retorne UM objeto para cada benefício dentro de "itens".
-3. Se a portaria for apenas de revogação/anulação de ato anterior, marque status="SUSPENSO". Caso contrário, use "HISTORICO" (ou "AGENDADO" se vigência futura em relação à data do ato).
-4. Se a portaria NÃO tratar de nenhum evento de evolução/carreira/remuneração deste servidor (ex.: comissão temporária sem FG, férias, licença-prêmio, ponto facultativo, estágio probatório, substituição), retorne "itens": [].
-5. Em "processoOuCurso", descreva objetivamente o curso/carga horária/interstício/cargo ou FG (ex.: "Pós-Graduação em Gestão Pública (360h)" ou "Interstício 2024–2026 — Classe III para IV").
-6. Em "resumoIa", escreva uma frase curta e clara em português explicando o que a portaria determina (incluindo se há efeito retroativo ou dispensa).
+2. Se a mesma portaria conceder MAIS DE UM benefício ao servidor (ex.: I - adicional de 2% de capacitação + II - adicional de 12% de especialização/pós-graduação, ou Anuênio + Progressão), retorne OBRIGATORIAMENTE UM objeto separado para cada benefício dentro de "itens"!
+3. Use SEMPRE percentuais **ACUMULADOS** em referenciaAnterior e referenciaNova somando ao estado atual do servidor abaixo (ex.: se formacaoPosPct atual é 24 e a portaria concede +12% de especialização, retorne referenciaAnterior=24 e referenciaNova=36; se capacitacaoPct atual é 4 e ganha +2%, retorne referenciaAnterior=4 e referenciaNova=6).
+4. Se a portaria for apenas de revogação/anulação de ato anterior, marque status="SUSPENSO". Caso contrário, use "HISTORICO" (ou "AGENDADO" se vigência futura em relação à data do ato).
+5. Se a portaria NÃO tratar de nenhum evento de evolução/carreira/remuneração deste servidor (ex.: comissão temporária sem FG, férias, licença-prêmio, ponto facultativo, estágio probatório, substituição), retorne "itens": [].
+6. Em "processoOuCurso", descreva objetivamente o curso/carga horária/interstício/cargo ou FG (ex.: "Pós-Graduação / Especialização (+12% sobre Padrão 7)" ou "Interstício 2024–2026 — Classe III para IV").
+7. Em "resumoIa", escreva uma frase curta e clara em português explicando o que a portaria determina (incluindo se há efeito retroativo ou dispensa).
 
 SITUAÇÃO ATUAL DO SERVIDOR NO SISTEMA:
 ${JSON.stringify(estadoAtualServidor, null, 2)}
