@@ -22,6 +22,7 @@ import {
   nomeMes,
 } from "@/lib/formatters";
 import { round2 } from "@/core/payroll-engine";
+import ImportadorConferenciaIpm from "@/components/ImportadorConferenciaIpm";
 
 function explicarFormulaRubrica(
   linha: LinhaHolerite,
@@ -132,8 +133,10 @@ function DossieConferenciaContent() {
   const initialComp = searchParams.get("competencia") || "2026-11";
 
   const [competencia, setCompetencia] = useState(initialComp);
+  const [abaAtiva, setAbaAtiva] = useState<"PDF_IPM" | "RAIO_X">("PDF_IPM");
   const [filtroRegime, setFiltroRegime] = useState<"TODOS" | RegimeFuncional>("TODOS");
   const [selectedEmpId, setSelectedEmpId] = useState(initialEmp);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [holerites, setHolerites] = useState<ResultadoHolerite[]>([]);
@@ -168,7 +171,7 @@ function DossieConferenciaContent() {
       })
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [competencia]);
+  }, [competencia, reloadKey]);
 
   const listaNavegacao = useMemo(
     () =>
@@ -288,6 +291,62 @@ function DossieConferenciaContent() {
         </div>
       </header>
 
+      {/* Alternador de Abas: Importador PDF IPM vs Raio-X Individual */}
+      <div
+        role="tablist"
+        aria-label="Modos de conferência IPM"
+        style={{
+          display: "flex",
+          gap: "8px",
+          flexWrap: "wrap",
+          marginBottom: "18px",
+          background: "#e2e8f0",
+          padding: "5px",
+          borderRadius: "12px",
+          width: "fit-content",
+        }}
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "PDF_IPM"}
+          className={`btn btn-sm ${abaAtiva === "PDF_IPM" ? "btn-primary" : "btn-secondary"}`}
+          style={{
+            border: "none",
+            background: abaAtiva === "PDF_IPM" ? undefined : "transparent",
+          }}
+          onClick={() => setAbaAtiva("PDF_IPM")}
+        >
+          📄 Conferência por PDF da IPM
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={abaAtiva === "RAIO_X"}
+          className={`btn btn-sm ${abaAtiva === "RAIO_X" ? "btn-primary" : "btn-secondary"}`}
+          style={{
+            border: "none",
+            background: abaAtiva === "RAIO_X" ? undefined : "transparent",
+          }}
+          onClick={() => setAbaAtiva("RAIO_X")}
+        >
+          🔍 Raio-X Individual &amp; Conferência Manual
+        </button>
+      </div>
+
+      {abaAtiva === "PDF_IPM" ? (
+        <ImportadorConferenciaIpm
+          competencia={competencia}
+          onChangeCompetencia={(novaComp) => setCompetencia(novaComp)}
+          onAjustesAplicados={() => setReloadKey((k) => k + 1)}
+          onAbrirServidorNoRaioX={(empId) => {
+            setSelectedEmpId(empId);
+            setValoresIpmDigitados({});
+            setAbaAtiva("RAIO_X");
+          }}
+        />
+      ) : (
+        <>
       {/* Barra de Seleção e Navegação Rápida (Anterior / Próximo) */}
       <section className="card" style={{ marginBottom: "20px" }}>
         <div
@@ -732,6 +791,8 @@ function DossieConferenciaContent() {
             </section>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

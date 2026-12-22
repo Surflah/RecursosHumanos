@@ -1,7 +1,7 @@
 # Estado Atual do Projeto — Recursos Humanos & Folha de Pagamento
 
-- **Última Atualização**: 2026-12-16
-- **Fase Atual**: **Em Produção v1.6 (Parecer Contábil & Financeiro LRF/CAT alinhado integralmente à Resolução nº 07/2014 + Assinatura Contábil Editável/Em Branco + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil` — pré-preenchido com Atas 04, 05 e 06/2026, Capacitação `+2%/ano` sem teto acumulado [Art. 23] + Formações Acadêmicas com limites estritos de cursos/% [Art. 22 §4º I–V], Anuênio 35% e Progressão 73,84%, limites LRF 6% RCL e CRFB 70% Duodécimo e emissão PDF A4 c/ assinatura do contador em branco)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
+- **Última Atualização**: 2026-12-22
+- **Fase Atual**: **Em Produção v1.7 (Reconciliador Automático de PDF IPM em `/dossie` + Parecer Contábil & Financeiro LRF/CAT alinhado à Res. nº 07/2014 e RGF 2026 + Assinatura `[assinado digitalmente]` + Demonstrativo PDF de Férias + Acervo SAPL Integral)** — Folha Mensal (`100,00%` exata com `11/2026`), Conferência IPM com Upload de PDF (`/dossie`), Central de Verbas & Portarias (`/verbas` — 354 atos SAPL), **Parecer Contábil & Titulações CAT (`/parecer-contabil`)**, Controle de Férias & Licença-Prêmio (`/ferias-licencas`), Padrões & Progressão (`/padroes`) e Simulador de 13º Salário (`/decimo-terceiro`).
 
 ## Infraestrutura Ativa (Produção)
 - **URL Pública (HTTPS Let's Encrypt)**: `https://recursoshumanos.camaraitapoa.sc.gov.br`
@@ -11,7 +11,7 @@
 
 ## Módulos Entregues e Ativos
 1. **Folha de Pagamento Mensal (`/`)**: 36 vínculos + 32 consignados conferidos 100% ao centavo com `11/2026`, alertas no mês e alertas antecipados (2 meses antes) para publicação tempestiva das portarias de Anuênio e Progressão.
-2. **Raio-X do Servidor & Conferência IPM (`/dossie`)**: Nível atual de cada verba de evolução, fórmula legal aberta de cada rubrica, conferidor centavo a centavo com o IPM e atalho direto para Férias & Licença-Prêmio.
+2. **Raio-X do Servidor & Conferência IPM (`/dossie`)**: Upload automático do PDF **"Recibos de Pagamento" da IPM** (`pdftotext -layout` -> comparação linha a linha sem alterar o banco até confirmação individual de cada diferença, detecção de UPM global, novos/ausentes, horas, comissões, diárias, coparticipação, cadastro, consignados e verbas avulsas) + Raio-X individual com fórmula legal aberta e atalho para Férias & Licença-Prêmio.
 3. **Gestão por Verba & Histórico de Portarias (`/verbas`)**: Tabela dedicada por verba e linha do tempo editável com 354 portarias/decretos oficiais do SAPL (`SAPL ↗` e `📄 PDF Oficial`) que recalculam automaticamente a folha.
 4. **Controle de Férias & Licença-Prêmio (`/ferias-licencas`)**: Períodos aquisitivos e concessivos (Arts. 60–68 e 106–112 da LC nº 44/2014), 147 concessões importadas do SAPL, alertas automáticos de prazo concessivo e limite anti-dobra (Art. 61 c/c Art. 67), anotação de data limite e observações pelo RH, sincronização online com o SAPL e simulador financeiro (Adicional de `1/2` Art. 63 + Abono `1/3` Art. 60 §1º + Pecúnia LP Art. 110).
 5. **Padrões & Progressão (`/padroes`)**: Padrão 7 vinculado automaticamente a Capacitação, Formações Acadêmicas e Auxílio Alimentação (`14%` do Padrão 7) + Matriz das 15 classes I–XV com `% Acumulado` travado por lei (`Art. 2º da LC nº 76/2019`) + Simulador RGA %.
